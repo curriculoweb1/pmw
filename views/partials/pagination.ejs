@@ -1,0 +1,16 @@
+<%# Paginação padrão: sempre das mais novas para as mais antigas. %>
+<% if (pager.total > 1) { %>
+  <nav class="pagination" aria-label="Paginação">
+    <% if (pager.current > 1) { %>
+      <a class="btn btn-small btn-outline" href="?<%= pager.param %>=<%= pager.current - 1 %><%= pager.extra || '' %>">← Mais novas</a>
+    <% } else { %>
+      <span class="btn btn-small btn-disabled">← Mais novas</span>
+    <% } %>
+    <span class="rank-meta">Página <%= pager.current %> de <%= pager.total %></span>
+    <% if (pager.current < pager.total) { %>
+      <a class="btn btn-small btn-outline" href="?<%= pager.param %>=<%= pager.current + 1 %><%= pager.extra || '' %>">Mais antigas →</a>
+    <% } else { %>
+      <span class="btn btn-small btn-disabled">Mais antigas →</span>
+    <% } %>
+  </nav>
+<% } %>

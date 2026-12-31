@@ -1,0 +1,14 @@
+<article class="vacancy-card store-card">
+  <h2 class="vacancy-title"><a href="/lojas/<%= store.slug %>"><%= store.name %></a></h2>
+  <div class="rank-meta">
+    <% if (store.neighborhood || store.city) { %>
+      📍 <%= [store.neighborhood, store.city].filter(Boolean).join(' · ') %>
+    <% } %>
+    <% if (store.sells) { %> · <strong>Vende:</strong> <%= store.sells %><% } %>
+  </div>
+  <% if (store.address) { %><p class="small muted"><%= store.address %></p><% } %>
+  <% if (store.description) { %><p class="vacancy-desc"><%= store.description %></p><% } %>
+  <div class="vacancy-actions">
+    <a class="btn btn-primary btn-block" href="/lojas/<%= store.slug %>">Visitar loja</a>
+  </div>
+</article>

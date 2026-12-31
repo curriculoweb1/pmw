@@ -1,0 +1,150 @@
+<%- include('partials/header') %>
+
+<section class="container auth-page">
+  <div class="auth-card">
+    <h1>Criar conta</h1>
+    <% if (firstAdmin) { %>
+      <div class="notice notice-info">
+        Você será o <strong>administrador do site</strong> (primeiro cadastro): vai aprovar as vagas manualmente.
+      </div>
+    <% } %>
+
+    <% if (errors.length) { %>
+      <div class="notice notice-error">
+        <ul><% errors.forEach(function (e) { %><li><%= e %></li><% }); %></ul>
+      </div>
+    <% } %>
+
+    <form action="/cadastrar" method="POST" enctype="multipart/form-data" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <label>Nome completo *
+        <input type="text" name="name" required minlength="3" value="<%= values.name || '' %>" placeholder="Ex.: João da Silva">
+      </label>
+
+      <label>Telefone (com DDD) *
+        <input type="tel" name="phone" required value="<%= values.phone || '' %>" placeholder="(11) 91234-5678">
+        <small>Seu telefone fica visível para usuários logados quando buscarem por você.</small>
+      </label>
+
+      <div class="check-group">
+        <p class="small muted" style="margin:0">Escolha <strong>um tipo de conta</strong> (opções exclusivas):</p>
+        <label class="check">
+          <input type="checkbox" name="is_provider" id="is_provider" <%= values.is_provider ? 'checked' : '' %>>
+          <span>Quero <strong>oferecer serviços</strong> (prestador)</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" name="is_seeker" id="is_seeker" <%= values.is_seeker ? 'checked' : '' %>>
+          <span>Quero <strong>procurar profissionais</strong> e publicar vagas (contratante)</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" name="is_store" id="is_store" <%= values.is_store ? 'checked' : '' %>>
+          <span>Sou <strong>loja parceira</strong> (vitrine, produtos e estoque)</span>
+        </label>
+      </div>
+
+      <div id="profession-wrap" class="<%= values.is_provider ? '' : 'hidden' %>">
+        <%- include('partials/profession_picker', {
+          professions: professions,
+          selectedIds: typeof selectedProfessionIds !== 'undefined' ? selectedProfessionIds : [],
+          inputName: 'profession_ids',
+          pickerKey: 'reg',
+        }) %>
+      </div>
+
+      <div id="provider-address-wrap" class="<%= values.is_provider ? '' : 'hidden' %>">
+        <label>Endereço do prestador (opcional)
+          <input type="text" name="address" value="<%= values.address || '' %>" placeholder="Rua, número, complemento">
+        </label>
+        <div class="two-col">
+          <label>Bairro (opcional)
+            <input type="text" name="neighborhood" value="<%= values.neighborhood || '' %>" placeholder="Ex.: Centro">
+          </label>
+          <label>Cidade (opcional)
+            <input type="text" name="city" value="<%= values.city || '' %>" placeholder="Ex.: São Paulo">
+          </label>
+        </div>
+        <small>O endereço é opcional para prestadores e pode ser informado depois no seu perfil.</small>
+      </div>
+
+      <div id="store-wrap" class="<%= values.is_store ? '' : 'hidden' %>">
+        <div class="notice notice-info">Os campos de loja são <strong>obrigatórios</strong> — o endereço/bairro é usado para classificar as lojas por região. Sua loja entra no ar após <strong>aprovação do administrador</strong>.</div>
+        <label>Nome da loja *
+          <input type="text" name="store_name" value="<%= values.store_name || '' %>" placeholder="Ex.: Loja do Bairro">
+        </label>
+        <label>Descrição da loja
+          <textarea name="store_description" rows="3" maxlength="1500" placeholder="Apresente sua loja, horário, diferenciais…"><%= values.store_description || '' %></textarea>
+        </label>
+        <label>O que a loja vende
+          <input type="text" name="store_sells" value="<%= values.store_sells || '' %>" placeholder="Ex.: materiais de construção, ferramentas">
+        </label>
+        <label>Endereço da loja *
+          <input type="text" name="store_address" value="<%= values.store_address || '' %>" placeholder="Rua, número, complemento">
+        </label>
+        <div class="two-col">
+          <label>Bairro *
+            <input type="text" name="store_neighborhood" value="<%= values.store_neighborhood || '' %>" placeholder="Ex.: Centro">
+          </label>
+          <label>Cidade
+            <input type="text" name="store_city" value="<%= values.store_city || '' %>" placeholder="Ex.: São Paulo">
+          </label>
+        </div>
+      </div>
+
+      <label>Foto de perfil *
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+        <small>JPG, PNG ou WEBP até 4 MB. Sem foto não é possível se cadastrar.</small>
+      </label>
+
+      <label>Sobre você (opcional)
+        <textarea name="about" rows="3" maxlength="500" placeholder="Experiência, região onde atende…"><%= values.about || '' %></textarea>
+      </label>
+
+      <label>Senha *
+        <input type="password" name="password" required minlength="6" placeholder="Mínimo 6 caracteres">
+      </label>
+
+      <button type="submit" class="btn btn-primary btn-lg">Criar minha conta</button>
+      <p class="auth-alt">Já tem conta? <a href="/entrar">Entrar</a></p>
+      <p class="auth-legal">
+        Ao criar a conta você concorda que o PMW Vagas apenas conecta contratante e contratado,
+        <strong>sem responsabilidade</strong> por eventuais acordos e serviços prestados entre as partes.
+      </p>
+    </form>
+  </div>
+</section>
+
+<script>
+  // Perfis exclusivos: marcar um desmarca os outros.
+  const isProvider = document.getElementById('is_provider');
+  const isSeeker = document.getElementById('is_seeker');
+  const isStore = document.getElementById('is_store');
+  const choices = [isProvider, isSeeker, isStore];
+  const professionWrap = document.getElementById('profession-wrap');
+  const providerAddressWrap = document.getElementById('provider-address-wrap');
+  const storeWrap = document.getElementById('store-wrap');
+
+  choices.forEach((choice) => {
+    choice.addEventListener('change', () => {
+      if (choice.checked) {
+        choices.forEach((other) => { if (other !== choice) other.checked = false; });
+      }
+      sync();
+    });
+  });
+
+  function sync() {
+    professionWrap.classList.toggle('hidden', !isProvider.checked);
+    providerAddressWrap.classList.toggle('hidden', !isProvider.checked);
+    storeWrap.classList.toggle('hidden', !isStore.checked);
+    document.querySelectorAll('#profession-wrap input, #provider-address-wrap input').forEach((el) => {
+      el.disabled = !isProvider.checked;
+    });
+    document.querySelectorAll('#store-wrap input, #store-wrap textarea').forEach((el) => {
+      el.disabled = !isStore.checked;
+    });
+  }
+  sync();
+</script>
+
+<%- include('partials/footer') %>

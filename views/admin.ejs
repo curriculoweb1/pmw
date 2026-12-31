@@ -1,0 +1,225 @@
+<%- include('partials/header') %>
+
+<section class="container section">
+  <div class="dash-head">
+    <div>
+      <h1>Administração do site</h1>
+      <p class="section-sub"><strong>Painel exclusivo do administrador</strong> (diferente do painel do usuário): aqui você <strong>revisa as candidaturas</strong>, <strong>aprova manualmente cada vaga</strong>, pode <strong>excluir publicações e usuários</strong>, controla a fila de pedidos de contratação e vê as <strong>mensagens de todos os usuários</strong>.</p>
+    </div>
+    <div class="dash-actions">
+      <a class="btn btn-outline" href="/admin/mensagens">Todas as mensagens dos usuários (<%= stats.messages %>)</a>
+      <a class="btn btn-ghost" href="/painel">Ir para o painel do usuário</a>
+    </div>
+  </div>
+
+  <% if (query.msg === 'vaga-excluida') { %>
+    <div class="notice notice-success">Publicação excluída definitivamente. Candidaturas e convites ligados a ela foram removidos.</div>
+  <% } %>
+  <% if (query.msg === 'usuario-excluido') { %>
+    <div class="notice notice-success">Usuário excluído definitivamente. Vagas, candidaturas, convites, avaliações, mensagens e foto ligados a ele foram removidos.</div>
+  <% } %>
+  <% if (query.msg === 'usuario-proprio') { %>
+    <div class="notice notice-error">Você não pode excluir a própria conta de administrador por este botão.</div>
+  <% } %>
+  <% if (query.msg === 'usuario-nao-encontrado') { %>
+    <div class="notice notice-error">Usuário não encontrado.</div>
+  <% } %>
+  <% if (query.msg === 'loja-aprovada') { %>
+    <div class="notice notice-success">Loja aprovada e publicada na vitrine!</div>
+  <% } %>
+  <% if (query.msg === 'loja-recusada') { %>
+    <div class="notice notice-info">Cadastro de loja recusado; a loja foi avisada no painel.</div>
+  <% } %>
+
+  <div class="dash-stats">
+    <div class="stat"><strong><%= stats.pendingVacancies %></strong><span>vagas aguardando aprovação</span></div>
+    <div class="stat"><strong><%= stats.users %></strong><span>usuários</span></div>
+    <div class="stat"><strong><%= stats.providers %></strong><span>prestadores</span></div>
+    <div class="stat"><strong><%= stats.pendingStores %></strong><span>lojas aguardando aprovação</span></div>
+    <div class="stat"><strong><%= stats.pendingApplications %></strong><span>candidaturas aguardando revisão</span></div>
+    <div class="stat"><strong><%= queue.pending %></strong><span>convites na fila</span></div>
+    <div class="stat"><strong><%= stats.messages %></strong><span>mensagens (duram 3 dias)</span></div>
+  </div>
+  <p class="muted small">Vagas publicadas ficam visíveis por até <strong>7 dias</strong>; depois expiram sozinhas (expiradas até agora: <%= stats.expiredVacancies %>). Mensagens com <strong>3 dias ou mais</strong> são excluídas automaticamente.</p>
+
+  <div class="dash-grid">
+    <div class="dash-card">
+      <h2>Candidaturas para revisar (<%= pendingApplications.length %>)</h2>
+      <p class="muted small">Aceite ou recuse as candidaturas enviadas pelos profissionais. A resposta chega ao profissional pelas mensagens.</p>
+      <% if (pendingApplications.length === 0) { %><p class="muted">Nenhuma candidatura pendente.</p><% } %>
+      <% pendingApplications.forEach(function (a) { %>
+        <div class="admin-vacancy">
+          <div>
+            <strong><a href="/vaga/<%= a.vacancy_id %>"><%= a.vacancy_title %></a></strong>
+            <div class="rank-meta"><%= a.profession_name %> · candidato: <%= a.provider_name %> (tel. <%= a.provider_phone_fmt %>) · <%= a.time_ago %></div>
+          </div>
+          <div class="app-actions">
+            <form action="/admin/candidaturas/<%= a.id %>/decisao" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="accept">
+              <button class="btn btn-small btn-primary">Aceitar candidatura</button>
+            </form>
+            <form action="/admin/candidaturas/<%= a.id %>/decisao" method="POST" class="reject-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="reject">
+              <input type="text" name="reason" placeholder="Motivo da recusa (opcional)">
+              <button class="btn btn-small btn-outline">Recusar</button>
+            </form>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+
+    <div class="dash-card">
+      <h2>Lojas para aprovar (<%= pendingStores.length %>)</h2>
+      <p class="muted small">A loja só aparece na vitrine após sua aprovação. Endereço e bairro são obrigatórios e definem a ordem por região.</p>
+      <% if (pendingStores.length === 0) { %><p class="muted">Nenhuma loja pendente.</p><% } %>
+      <% pendingStores.forEach(function (s) { %>
+        <div class="admin-vacancy">
+          <div>
+            <strong><%= s.name %></strong>
+            <div class="rank-meta">📍 <%= [s.neighborhood, s.city].filter(Boolean).join(' · ') %> · <%= s.address %></div>
+            <div class="rank-meta">Responsável: <%= s.owner_name %> (tel. <%= s.owner_phone_fmt %>) · <%= s.time_ago %></div>
+            <% if (s.sells) { %><p class="small"><strong>Vende:</strong> <%= s.sells %></p><% } %>
+            <% if (s.description) { %><p class="small"><%= s.description %></p><% } %>
+          </div>
+          <div class="app-actions">
+            <form action="/admin/lojas/<%= s.id %>/decisao" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="approve">
+              <button class="btn btn-small btn-primary">Aprovar loja</button>
+            </form>
+            <form action="/admin/lojas/<%= s.id %>/decisao" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="reject">
+              <input type="text" name="reason" placeholder="Motivo da recusa (opcional)">
+              <button class="btn btn-small btn-outline">Recusar</button>
+            </form>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+
+    <div class="dash-card">
+      <h2>Vagas para aprovar (<%= pending.length %>)</h2>
+      <% if (pending.length === 0) { %><p class="muted">Nenhuma vaga pendente. Tudo em dia! ✔</p><% } %>
+      <% pending.forEach(function (v) { %>
+        <div class="admin-vacancy">
+          <div>
+            <strong><a href="/vaga/<%= v.id %>"><%= v.title %></a></strong>
+            <div class="rank-meta"><%= v.profession_name %> · por <%= v.seeker_name %> (tel. <%= v.seeker_phone_fmt %>) · <%= v.time_ago %></div>
+            <p class="small"><%= v.description %></p>
+          </div>
+          <div class="app-actions">
+            <form action="/admin/vagas/<%= v.id %>/decisao" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="approve">
+              <button class="btn btn-small btn-primary">Aprovar e publicar (7 dias)</button>
+            </form>
+            <form action="/admin/vagas/<%= v.id %>/decisao" method="POST" class="reject-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="reject">
+              <input type="text" name="reason" placeholder="Motivo da recusa (opcional)">
+              <button class="btn btn-small btn-outline">Recusar</button>
+            </form>
+            <form action="/admin/vagas/<%= v.id %>/excluir" method="POST"
+                  onsubmit="return confirm('Excluir esta vaga definitivamente? Candidaturas e convites ligados a ela também serão removidos.')">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small btn-danger">Excluir publicação</button>
+            </form>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+
+    <div class="dash-card">
+      <h2>Fila de pedidos de contratação</h2>
+      <p class="muted small">
+        Quando uma vaga é aprovada, o sistema enfileira convites para os prestadores disponíveis daquela profissão,
+        <strong>sem repetir ninguém</strong> para a mesma vaga (rodízio). O envio automático acontece a cada minuto;
+        você também pode processar agora:
+      </p>
+      <form action="/admin/fila/processar" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label>Enviar até <input type="number" name="limit" value="20" min="1" max="200" style="width:5rem"> convites</label>
+        <button class="btn btn-primary">Processar fila agora</button>
+      </form>
+      <div class="rank-meta">Fila: <%= queue.pending %> pendentes · <%= queue.sent %> enviados · <%= queue.skipped %> pulados</div>
+      <h3>Últimos da fila</h3>
+      <% if (recentQueue.length === 0) { %><p class="muted">Fila vazia.</p><% } %>
+      <% recentQueue.forEach(function (q) { %>
+        <div class="my-vacancy">
+          <div>
+            <strong><%= q.provider_name %></strong>
+            <div class="rank-meta"><%= q.profession_name %> · <%= q.vacancy_title %> · <%= q.time_ago %></div>
+          </div>
+          <% if (q.status === 'pending') { %><span class="chip chip-wait">Na fila</span>
+          <% } else if (q.status === 'sent') { %><span class="chip chip-ok">Enviado</span>
+          <% } else { %><span class="chip chip-muted">Pulado</span><% } %>
+        </div>
+      <% }); %>
+    </div>
+
+    <div class="dash-card">
+      <h2>Todas as vagas (<%= allVacancies.length %>)</h2>
+      <p class="muted small">Você pode excluir qualquer publicação, em qualquer status. As mensagens ligadas à vaga continuam no histórico (sem o link da vaga).</p>
+      <% if (allVacancies.length === 0) { %><p class="muted">Nenhuma vaga cadastrada.</p><% } %>
+      <% allVacancies.forEach(function (v) { %>
+        <div class="my-vacancy">
+          <div>
+            <strong><a href="/vaga/<%= v.id %>"><%= v.title %></a></strong>
+            <div class="rank-meta">
+              <%= v.profession_name %> · <%= v.seeker_name %> · <%= v.time_ago %> · <%= v.application_count %> candidatura(s)<% if (v.status === 'approved' && v.expires_at) { %> · <%= expiresIn(v.expires_at) %><% } %>
+            </div>
+          </div>
+          <div class="my-vacancy-side">
+            <% if (v.status === 'pending') { %><span class="chip chip-wait">Em análise</span>
+            <% } else if (v.status === 'approved') { %><span class="chip chip-ok">Publicada</span>
+            <% } else if (v.status === 'filled') { %><span class="chip">Preenchida</span>
+            <% } else if (v.status === 'expired') { %><span class="chip chip-busy">Expirada</span>
+            <% } else { %><span class="chip chip-busy">Recusada</span><% } %>
+            <form action="/admin/vagas/<%= v.id %>/excluir" method="POST"
+                  onsubmit="return confirm('Excluir esta vaga definitivamente? Candidaturas e convites ligados a ela também serão removidos.')">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small btn-danger">Excluir</button>
+            </form>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+
+    <div class="dash-card">
+      <h2>Usuários cadastrados (<%= users.length %>)</h2>
+      <% users.forEach(function (u) { %>
+        <div class="my-vacancy">
+          <img class="avatar avatar-sm" src="<%= u.photo %>" alt="">
+          <div>
+            <strong><%= u.name %></strong>
+            <div class="rank-meta">
+              tel. <%= u.phone_fmt %> ·
+              <% if (u.is_provider) { %>prestador (<%= u.profession_names %>)<% } %>
+              <% if (u.is_provider && u.is_seeker) { %> + <% } %>
+              <% if (u.is_seeker) { %>contratante<% } %>
+              <% if (u.role === 'admin') { %> · <strong>admin</strong><% } %>
+              · cadastro <%= u.time_ago %>
+            </div>
+          </div>
+          <% if (u.is_provider) { %>
+            <% if (!u.is_available) { %><span class="chip chip-busy">Trabalhando</span><% } else { %><span class="chip chip-ok">Disponível</span><% } %>
+          <% } %>
+          <% if (user && u.id !== user.id) { %>
+            <form action="/admin/usuarios/<%= u.id %>/excluir" method="POST"
+                  onsubmit="return confirm('Excluir este usuário definitivamente? As vagas, candidaturas, mensagens e dados ligados a ele também serão removidos.')">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small btn-danger">Excluir usuário</button>
+            </form>
+          <% } else { %>
+            <span class="chip chip-muted">Sua conta</span>
+          <% } %>
+        </div>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

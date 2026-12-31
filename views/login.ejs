@@ -1,0 +1,31 @@
+<%- include('partials/header') %>
+
+<section class="container auth-page">
+  <div class="auth-card">
+    <h1>Entrar</h1>
+
+    <% if (errors.length) { %>
+      <div class="notice notice-error">
+        <ul><% errors.forEach(function (e) { %><li><%= e %></li><% }); %></ul>
+      </div>
+    <% } %>
+
+    <form action="/entrar" method="POST" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="next" value="<%= next %>">
+
+      <label>Telefone (com DDD)
+        <input type="tel" name="phone" required value="<%= values.phone || '' %>" placeholder="(11) 91234-5678" autofocus>
+      </label>
+
+      <label>Senha
+        <input type="password" name="password" required>
+      </label>
+
+      <button type="submit" class="btn btn-primary btn-lg">Entrar</button>
+      <p class="auth-alt">Não tem conta? <a href="/cadastrar">Criar conta</a></p>
+    </form>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

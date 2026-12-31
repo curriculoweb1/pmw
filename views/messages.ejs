@@ -1,0 +1,95 @@
+<%- include('partials/header') %>
+
+<section class="container section">
+  <div class="dash-head">
+    <div>
+      <h1>Painel de mensagens</h1>
+      <p class="muted small msg-note">
+        Das mais novas para as mais antigas · mensagens com <strong>3 dias ou mais são excluídas automaticamente</strong>.
+      </p>
+    </div>
+    <div class="dash-actions">
+      <% if (user.role === 'admin') { %>
+        <a class="btn btn-outline" href="/admin/mensagens">Mensagens de todos os usuários</a>
+      <% } %>
+      <% if (unread > 0) { %>
+        <form action="/painel/mensagens/todas-lidas" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-outline">Marcar todas como lidas (<%= unread %>)</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="msg-tabs">
+    <button class="msg-tab <%= tab === 'recebidas' ? 'active' : '' %>" data-tab="received">Recebidas (<%= receivedTotal %>)</button>
+    <button class="msg-tab <%= tab === 'enviadas' ? 'active' : '' %>" data-tab="sent">Enviadas (<%= sentTotal %>)</button>
+  </div>
+
+  <div id="tab-received" class="msg-pane <%= tab === 'enviadas' ? 'hidden' : '' %>">
+    <div class="msg-list">
+      <% if (received.length === 0) { %>
+        <div class="empty-state"><p>Nenhuma mensagem recebida. Respostas de candidaturas, contratações e convites de vagas aparecem aqui.</p></div>
+      <% } %>
+      <% received.forEach(function (m) { %>
+        <div class="msg-item <%= m.read_at ? '' : 'unread' %>">
+          <img class="avatar" src="<%= m.sender_photo %>" alt="">
+          <div class="msg-body">
+            <div class="msg-head">
+              <strong><%= m.sender_name %></strong>
+              <span class="chip chip-<%= messageChipClass(m.type) %>"><%= m.type_label %></span>
+              <% if (!m.read_at) { %><span class="badge">nova</span><% } %>
+              <span class="rank-meta"><%= m.time_ago %></span>
+            </div>
+            <p><%= m.body %></p>
+            <% if (m.vacancy_id) { %>
+              <a class="msg-link" href="/vaga/<%= m.vacancy_id %>">Ver vaga: <%= m.vacancy_title %></a>
+            <% } %>
+            <% if (!m.read_at) { %>
+              <form action="/painel/mensagens/<%= m.id %>/lida" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-small btn-ghost">Marcar como lida</button>
+              </form>
+            <% } %>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+    <%- include('partials/pagination', { pager: pagerR }) %>
+  </div>
+
+  <div id="tab-sent" class="msg-pane <%= tab === 'enviadas' ? '' : 'hidden' %>">
+    <div class="msg-list">
+      <% if (sent.length === 0) { %>
+        <div class="empty-state"><p>Você ainda não enviou mensagens. Contratações, candidaturas e vagas publicadas geram mensagens automáticas.</p></div>
+      <% } %>
+      <% sent.forEach(function (m) { %>
+        <div class="msg-item">
+          <div class="msg-body">
+            <div class="msg-head">
+              <strong>Para: <%= m.receiver_name %></strong>
+              <span class="chip chip-<%= messageChipClass(m.type) %>"><%= m.type_label %></span>
+              <span class="rank-meta"><%= m.time_ago %></span>
+            </div>
+            <p><%= m.body %></p>
+            <% if (m.vacancy_id) { %><a class="msg-link" href="/vaga/<%= m.vacancy_id %>">Ver vaga: <%= m.vacancy_title %></a><% } %>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+    <%- include('partials/pagination', { pager: pagerS }) %>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll('.msg-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.msg-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-received').classList.toggle('hidden', btn.dataset.tab !== 'received');
+      document.getElementById('tab-sent').classList.toggle('hidden', btn.dataset.tab !== 'sent');
+    });
+  });
+</script>
+
+<%- include('partials/footer') %>

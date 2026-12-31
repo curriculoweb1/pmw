@@ -1,0 +1,44 @@
+<%- include('partials/header') %>
+<%- include('partials/action_notices') %>
+
+<section class="container section">
+  <h1>Buscar profissional</h1>
+  <p class="section-sub">Encontre pelo <strong>nome</strong> ou pelo <strong>telefone</strong> de quem já trabalhou com você. <% if (user) { %>Profissionais disponíveis podem ser <strong>contratados</strong> e avaliados por aqui. <% } else { %><a href="/entrar">Entre na sua conta</a> para ver o telefone, contratar e avaliar. <% } %></p>
+
+  <form action="/buscar" method="GET" class="search-form page-search">
+    <div class="search-row">
+      <input type="text" name="q" value="<%= q %>" placeholder="Nome ou telefone (ex.: João ou 11912345678)" autofocus>
+      <button class="btn btn-primary" type="submit">Buscar</button>
+    </div>
+  </form>
+
+  <% if (!user) { %>
+    <div class="notice notice-info">
+      <a href="/entrar">Entre na sua conta</a> para ver o telefone dos profissionais encontrados.
+    </div>
+  <% } %>
+
+  <% if (searched) { %>
+    <% if (results.length === 0) { %>
+      <div class="empty-state"><p>Nenhum profissional encontrado para “<%= q %>”.</p></div>
+    <% } else { %>
+      <div class="rank-grid">
+        <% results.forEach(function (prov) { %>
+          <div class="rank-card">
+            <img class="avatar" src="<%= prov.photo %>" alt="Foto de <%= prov.name %>">
+            <div class="rank-info">
+              <strong><%= prov.name %></strong>
+              <div class="rank-meta"><%= prov.profession_name %></div>
+              <div class="stars"><%= stars(prov.avg_rating) %> <span><%= prov.review_count %> avaliação<%= prov.review_count === 1 ? '' : 'es' %></span></div>
+              <% if (user) { %><div class="rank-meta">tel. <%= formatPhone(prov.phone) %></div><% } %>
+              <%- include('partials/provider_actions', { prov: prov }) %>
+            </div>
+            <% if (!prov.is_available) { %><span class="chip chip-busy">Trabalhando</span><% } else { %><span class="chip chip-ok">Disponível</span><% } %>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

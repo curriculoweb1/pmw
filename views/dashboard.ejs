@@ -1,0 +1,156 @@
+<%- include('partials/header') %>
+
+<% if (query.ok === 'vaga-criada') { %>
+  <div class="container"><div class="notice notice-success">
+    Vaga criada! Ela passará por <strong>aprovação manual</strong> do administrador e, se aprovada, será publicada por até <strong>7 dias</strong> na página inicial e enviada pela fila aos profissionais. Se não conseguir contratar ninguém nesse prazo, será preciso refazer a solicitação.
+  </div></div>
+<% } %>
+<% if (typeof refazer !== 'undefined' && refazer) { %>
+  <div class="container"><div class="notice notice-info">
+    Você está <strong>refazendo uma solicitação</strong> anterior. Revise os dados copiados abaixo e envie novamente para aprovação — ela será uma nova vaga.
+  </div></div>
+<% } %>
+<% if (typeof errors !== 'undefined' && errors && errors.length) { %>
+  <div class="container"><div class="notice notice-error">
+    <ul><% errors.forEach(function (e) { %><li><%= e %></li><% }); %></ul>
+  </div></div>
+<% } %>
+
+<section class="container section">
+  <div class="dash-head">
+    <div class="dash-profile">
+      <img class="avatar avatar-lg" src="<%= user.photo %>" alt="Foto de <%= user.name %>">
+      <div>
+        <h1><%= user.name %></h1>
+        <div class="rank-meta">
+          <% if (user.is_provider) { %>
+            Prestador<%= myProfessions && myProfessions.length ? ' · ' + myProfessions.map(function (p) { return p.name; }).join(', ') : '' %>
+          <% } %>
+          <% if (user.is_provider && user.is_seeker) { %> + <% } %>
+          <% if (user.is_seeker) { %>Contratante<% } %>
+          · tel. <%= phoneFormatted %>
+        </div>
+        <% if (user.is_provider) { %>
+          <% if (user.is_available) { %>
+            <span class="chip chip-ok">Disponível para novas vagas</span>
+          <% } else { %>
+            <span class="chip chip-busy">Trabalhando — não aparece em novas vagas</span>
+          <% } %>
+        <% } %>
+        <% if (user.role === 'admin') { %><span class="chip chip-admin">Administrador do site</span><% } %>
+      </div>
+    </div>
+    <div class="dash-actions">
+      <% if (user.role === 'admin') { %>
+        <a class="btn btn-primary" href="/admin">Administração do site</a>
+      <% } %>
+      <% if (user.is_provider) { %>
+        <form action="/painel/disponibilidade" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="available" value="<%= user.is_available ? '0' : '1' %>">
+          <button class="btn btn-outline"><%= user.is_available ? 'Estou trabalhando agora' : 'Ficar disponível' %></button>
+        </form>
+      <% } %>
+      <a class="btn btn-ghost" href="/painel/perfil">Editar perfil</a>
+      <a class="btn btn-outline" href="/painel/mensagens">Mensagens <% if (unread > 0) { %><span class="badge"><%= unread %></span><% } %></a>
+    </div>
+  </div>
+
+  <div class="dash-stats">
+    <div class="stat"><strong><%= pendingVacancies.length %></strong><span>vagas em análise</span></div>
+    <div class="stat"><strong><%= myVacancies.filter(v => v.status === 'approved').length %></strong><span>vagas publicadas</span></div>
+    <div class="stat"><strong><%= myApplications.filter(a => a.status === 'pending').length %></strong><span>candidaturas aguardando resposta</span></div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="dash-card" id="publicar-vaga">
+      <h2><%= typeof refazer !== 'undefined' && refazer ? 'Refazer solicitação' : 'Publicar nova vaga' %></h2>
+      <p class="muted small">Primeiro escolha o <strong>tipo de profissional</strong> (obrigatório) — a descrição só libera depois. A vaga aprovada fica visível por <strong>até 7 dias</strong>.</p>
+      <form action="/painel/vagas" method="POST" class="stack" id="vacancy-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <label>1. Tipo de profissional * <span class="required-tag">obrigatório</span>
+          <select name="profession_id" id="vac-profession" required>
+            <option value="">— Escolha a profissão da vaga —</option>
+            <% var lastCat = null; professions.forEach(function (p) { %>
+              <% if (p.category !== lastCat) { lastCat = p.category; %><optgroup label="<%= p.category %>"><% } %>
+              <option value="<%= p.id %>" <%= typeof values !== 'undefined' && values && values.profession_id == p.id ? 'selected' : '' %>><%= p.name %></option>
+              <% if (p.category !== (professions[professions.indexOf(p) + 1] || {}).category) { %></optgroup><% } %>
+            <% }); %>
+          </select>
+        </label>
+
+        <label>2. Título da vaga *
+          <input type="text" name="title" id="vac-title" required minlength="5" disabled
+                 placeholder="Ex.: Pedreiro para obra residencial"
+                 value="<%= typeof values !== 'undefined' && values && values.title ? values.title : '' %>">
+        </label>
+
+        <label>3. Descrição *
+          <textarea name="description" id="vac-desc" rows="5" required minlength="20" disabled
+                    placeholder="Detalhe o serviço, prazo, região… (não é permitido telefone aqui)"><%= typeof values !== 'undefined' && values && values.description ? values.description : '' %></textarea>
+          <small>⚠️ <strong>Telefone na descrição não é aceito</strong> — o contato acontece pelo painel de mensagens.</small>
+        </label>
+
+        <button type="submit" class="btn btn-primary">Enviar para aprovação</button>
+      </form>
+      <p class="muted small">💡 Encontrou o profissional na lista? Você também pode <a href="/prestadores">contratar diretamente</a> um profissional disponível.</p>
+    </div>
+
+    <div class="dash-card">
+      <h2>Minhas vagas (<%= myVacancies.length %>)</h2>
+      <% if (myVacancies.length === 0) { %><p class="muted">Você ainda não publicou vagas.</p><% } %>
+      <% myVacancies.forEach(function (v) { %>
+        <div class="my-vacancy">
+          <div>
+            <strong><a href="/vaga/<%= v.id %>"><%= v.title %></a></strong>
+            <div class="rank-meta"><%= v.profession_name %> · <%= v.time_ago %> · <%= v.application_count %> candidatura(s)<% if (v.status === 'approved' && v.expires_at) { %> · <strong><%= expiresIn(v.expires_at) %></strong><% } %></div>
+          </div>
+          <div class="my-vacancy-side">
+            <% if (v.status === 'pending') { %><span class="chip chip-wait">Em análise</span>
+            <% } else if (v.status === 'approved') { %><span class="chip chip-ok">Publicada</span>
+            <% } else if (v.status === 'filled') { %><span class="chip">Preenchida</span>
+            <% } else if (v.status === 'expired') { %><span class="chip chip-busy">Expirada</span>
+              <a class="btn btn-small btn-outline" href="/painel?refazer=<%= v.id %>#publicar-vaga">Refazer solicitação</a>
+            <% } else { %><span class="chip chip-busy">Recusada</span><% } %>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+
+    <div class="dash-card">
+      <h2>Minhas candidaturas (<%= myApplications.length %>)</h2>
+      <% if (myApplications.length === 0) { %><p class="muted">Você ainda não se candidatou a nenhuma vaga.</p><% } %>
+      <% myApplications.forEach(function (a) { %>
+        <div class="my-vacancy">
+          <div>
+            <strong><a href="/vaga/<%= a.vacancy_id %>"><%= a.vacancy_title %></a></strong>
+            <div class="rank-meta"><%= a.profession_name %> · candidatura <%= a.time_ago %></div>
+          </div>
+          <% if (a.status === 'pending') { %><span class="chip chip-wait">Aguardando resposta</span>
+          <% } else if (a.status === 'accepted') { %><span class="chip chip-ok">Aceita</span>
+          <% } else if (a.status === 'completed') { %><span class="chip">Concluída</span>
+          <% } else { %><span class="chip chip-busy">Recusada — pode tentar de novo</span><% } %>
+        </div>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Profissão obrigatória antes da descrição: campos 2 e 3 só liberam após escolher a profissão.
+  const prof = document.getElementById('vac-profession');
+  const title = document.getElementById('vac-title');
+  const desc = document.getElementById('vac-desc');
+  function sync() {
+    const chosen = !!prof.value;
+    title.disabled = !chosen;
+    desc.disabled = !chosen;
+    if (!chosen) { title.required = desc.required = false; }
+    else { title.required = desc.required = true; }
+  }
+  prof.addEventListener('change', sync);
+  sync();
+</script>
+
+<%- include('partials/footer') %>

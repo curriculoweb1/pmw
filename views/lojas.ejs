@@ -1,0 +1,88 @@
+<%- include('partials/header') %>
+<%- include('partials/action_notices') %>
+
+<section class="container section">
+  <div class="dash-head">
+    <div>
+      <h1>Lojas parceiras</h1>
+      <p class="section-sub">
+        Espaço de <strong>publicidade das lojas</strong> dentro do PMW Vagas. Cada loja traz
+        <strong>nome, descrição e endereço</strong> — e ao clicar você abre a
+        <strong>página da loja dentro do próprio site</strong>, com seus produtos e estoque.
+      </p>
+    </div>
+    <div class="dash-actions">
+      <% if (user && user.is_store) { %>
+        <a class="btn btn-primary" href="/painel/loja">Ir para o painel da minha loja</a>
+      <% } else if (!user) { %>
+        <a class="btn btn-outline" href="/cadastrar">Cadastrar minha loja</a>
+      <% } %>
+    </div>
+  </div>
+
+  <% const totalStores = classified.localStores.length + classified.nearStores.length + classified.otherStores.length; %>
+  <% if (totalStores === 0) { %>
+    <div class="empty-state">
+      <p><strong>Em breve:</strong> as primeiras lojas parceiras ainda estão sendo cadastradas.</p>
+    </div>
+  <% } %>
+
+  <div class="dash-card">
+    <h2>Encontre lojas perto de você</h2>
+    <p class="muted small">Informe seu <strong>bairro</strong> (e a cidade, se quiser) para ver primeiro as lojas do seu bairro; se não houver nenhuma lá, mostramos as lojas mais próximas (mesma cidade) e depois as das outras regiões.</p>
+    <form action="/lojas" method="GET" class="filter-form">
+      <input type="text" name="bairro" list="bairros-lojas" value="<%= reference.neighborhood %>" placeholder="Seu bairro (ex.: Centro)" maxlength="120">
+      <datalist id="bairros-lojas">
+        <% classified.neighborhoods.forEach(function (b) { %><option value="<%= b %>"><% }); %>
+      </datalist>
+      <input type="text" name="cidade" list="cidades-lojas" value="<%= reference.city %>" placeholder="Sua cidade (opcional)" maxlength="120">
+      <datalist id="cidades-lojas">
+        <% classified.cities.forEach(function (c) { %><option value="<%= c %>"><% }); %>
+      </datalist>
+      <button class="btn btn-primary" type="submit">Ver lojas da região</button>
+      <% if (reference.neighborhood || reference.city) { %>
+        <a class="btn btn-ghost" href="/lojas">Limpar</a>
+      <% } %>
+    </form>
+  </div>
+
+  <% if (classified.localStores.length) { %>
+    <h2 class="rank-cat">Lojas do seu bairro<%= classified.reference.neighborhood ? ' — ' + classified.reference.neighborhood : '' %> (<%= classified.localStores.length %>)</h2>
+    <div class="rank-grid">
+      <% classified.localStores.forEach(function (store) { %><%- include('partials/store_card', { store: store }) %><% }); %>
+    </div>
+  <% } else if (classified.reference.neighborhood && totalStores > 0) { %>
+    <div class="notice notice-info">
+      Ainda não há lojas aprovadas em <strong><%= classified.reference.neighborhood %></strong>.
+      Mostrando primeiro as lojas mais próximas da sua região.
+    </div>
+  <% } %>
+
+  <% if (classified.nearStores.length) { %>
+    <h2 class="rank-cat">Lojas próximas<%= classified.reference.city ? ' — ' + classified.reference.city : '' %> (<%= classified.nearStores.length %>)</h2>
+    <div class="rank-grid">
+      <% classified.nearStores.forEach(function (store) { %><%- include('partials/store_card', { store: store }) %><% }); %>
+    </div>
+  <% } %>
+
+  <% if (classified.otherStores.length) { %>
+    <h2 class="rank-cat"><%= classified.localStores.length || classified.nearStores.length ? 'Outras lojas' : 'Todas as lojas parceiras' %> (<%= classified.otherStores.length %>)</h2>
+    <div class="rank-grid">
+      <% classified.otherStores.forEach(function (store) { %><%- include('partials/store_card', { store: store }) %><% }); %>
+    </div>
+  <% } %>
+
+  <div class="dash-card">
+    <h2>Como funciona o espaço das lojas</h2>
+    <ol class="how-list">
+      <li>Cada loja cadastra <strong>nome, descrição, o que vende e endereço completo</strong> (endereço e bairro obrigatórios).</li>
+      <li>A loja aparece na vitrine após <strong>aprovação do administrador</strong>, priorizando as do seu bairro e depois as mais próximas.</li>
+      <li>Ao clicar, o visitante abre a <strong>página individual da loja dentro do PMW Vagas</strong>, com produtos e estoque — sem sair do site.</li>
+    </ol>
+    <div class="notice notice-info">
+      O PMW Vagas apenas divulga o espaço das lojas parceiras; <strong>não nos responsabilizamos</strong> por produtos, preços, entregas ou acordos feitos diretamente com elas.
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

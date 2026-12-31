@@ -1,0 +1,29 @@
+# Dependências
+node_modules/
+
+# Banco de dados local
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Uploads de fotos dos usuários
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Logs e temporários
+*.log
+out.log
+err.log
+.DS_Store
+Thumbs.db
+
+# Ambiente
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+.vercel
+.env*

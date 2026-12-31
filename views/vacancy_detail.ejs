@@ -1,0 +1,146 @@
+<%- include('partials/header') %>
+
+<% if (query.candidatura === 'ok') { %>
+  <div class="container"><div class="notice notice-success">
+    Candidatura enviada! Você receberá a resposta no seu <a href="/painel/mensagens">painel de mensagens</a>.
+    Enquanto a resposta não chegar, não é possível se candidatar de novo para esta vaga.
+  </div></div>
+<% } %>
+
+<section class="container section vacancy-detail">
+  <div class="vacancy-main">
+    <div class="vacancy-card-head">
+      <span class="chip chip-profession"><%= vacancy.profession_name %></span>
+      <span class="chip"><%= vacancy.status === 'approved' ? 'Aberta' : vacancy.status === 'filled' ? 'Preenchida' : vacancy.status === 'pending' ? 'Em análise' : vacancy.status === 'expired' ? 'Expirada' : 'Recusada' %></span>
+    </div>
+    <h1><%= vacancy.title %></h1>
+    <div class="vacancy-meta">
+      <span>Publicada por <strong><%= vacancy.seeker_name %></strong></span>
+      <span>· <%= vacancy.time_ago %></span>
+      <% if (vacancy.status === 'approved' && vacancy.expires_at) { %><span>· <strong><%= expiresIn(vacancy.expires_at) %></strong></span><% } %>
+      <% if (seekerContact) { %><span>· contato: <%= seekerContact %></span><% } %>
+    </div>
+
+    <% if (vacancy.status === 'expired') { %>
+      <div class="notice notice-legal">
+        Esta vaga ficou publicada por até <strong>7 dias</strong> e expirou sem contratação.
+        <% if (user && user.id === vacancy.seeker_id) { %>
+          Se ainda precisa de um profissional, <a href="/painel?refazer=<%= vacancy.id %>#publicar-vaga"><strong>refaça a solicitação</strong></a>.
+        <% } else { %>
+          O contratante precisa publicar uma nova vaga.
+        <% } %>
+      </div>
+    <% } %>
+
+    <h3>Descrição da vaga</h3>
+    <p class="vacancy-desc-full"><%= vacancy.description %></p>
+
+    <div class="notice notice-legal">
+      O PMW Vagas apenas ajuda a encontrar. <strong>Não nos responsabilizamos</strong> por eventuais
+      acordos ou serviços entre contratante e contratado.
+    </div>
+  </div>
+
+  <aside class="vacancy-side">
+    <div class="side-card">
+      <h4>Candidatura</h4>
+      <% if (!user) { %>
+        <p>Para se candidatar, entre na sua conta ou crie uma.</p>
+        <a class="btn btn-primary btn-block" href="/entrar?next=<%= encodeURIComponent('/vaga/' + vacancy.id) %>">Entrar</a>
+        <a class="btn btn-outline btn-block" href="/cadastrar">Criar conta</a>
+      <% } else if (user.id === vacancy.seeker_id) { %>
+        <p>Esta é a sua vaga. Veja as candidaturas recebidas abaixo.</p>
+        <% if (vacancy.status === 'expired') { %>
+          <a class="btn btn-primary btn-block" href="/painel?refazer=<%= vacancy.id %>#publicar-vaga">Refazer solicitação</a>
+        <% } %>
+      <% } else if (user.role === 'admin') { %>
+        <p class="muted">Visão do administrador do site.</p>
+      <% } else if (!user.is_available) { %>
+        <p class="muted">Você está marcado como <strong>“trabalhando”</strong>. Prestadores ocupados não aparecem como opção para se candidatar.</p>
+        <form action="/painel/disponibilidade" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="available" value="1">
+          <button class="btn btn-outline btn-block">Ficar disponível</button>
+        </form>
+      <% } else if (myApplication) { %>
+        <% if (myApplication.status === 'pending') { %>
+          <p class="notice notice-info">Você já se candidatou. <strong>Aguarde a resposta</strong> — não é possível se candidatar de novo até ela chegar.</p>
+        <% } else if (myApplication.status === 'accepted') { %>
+          <p class="notice notice-success">Sua candidatura foi <strong>aceita</strong>! Verifique seu <a href="/painel/mensagens">painel de mensagens</a>.</p>
+        <% } else { %>
+          <p class="notice notice-error">Sua candidatura anterior foi recusada. Você pode tentar novamente.</p>
+          <form action="/vaga/<%= vacancy.id %>/candidatar" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-primary btn-block">Candidatar-se novamente</button>
+          </form>
+        <% } %>
+      <% } else if (vacancy.status !== 'approved') { %>
+        <p class="muted">Esta vaga não está aberta para novas candidaturas.</p>
+      <% } else { %>
+        <form action="/vaga/<%= vacancy.id %>/candidatar" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-primary btn-block">Quero me candidatar</button>
+        </form>
+        <p class="muted small">Após se candidatar, aguarde a resposta no painel de mensagens antes de tentar de novo.</p>
+      <% } %>
+    </div>
+
+    <% if (user && user.id === vacancy.seeker_id) { %>
+      <div class="side-card">
+        <h4>Candidaturas recebidas (<%= applications.length %>)</h4>
+        <% if (applications.length === 0) { %>
+          <p class="muted">Nenhuma candidatura ainda. O sistema também envia convites pela fila automática.</p>
+        <% } %>
+        <% applications.forEach(function (a) { %>
+          <div class="app-row">
+            <img class="avatar avatar-sm" src="<%= a.provider_photo %>" alt="">
+            <div class="app-info">
+              <strong><%= a.provider_name %></strong>
+              <div class="stars small"><%= stars(a.avg_rating) %></div>
+              <div class="rank-meta">tel. <%= formatPhone(a.provider_phone) %></div>
+            </div>
+            <div class="app-actions">
+              <% if (a.status === 'pending') { %>
+                <form action="/painel/candidaturas/<%= a.id %>/decisao" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="decision" value="accept">
+                  <button class="btn btn-small btn-primary">Aceitar</button>
+                </form>
+                <form action="/painel/candidaturas/<%= a.id %>/decisao" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="decision" value="reject">
+                  <button class="btn btn-small btn-outline">Recusar</button>
+                </form>
+              <% } else if (a.status === 'accepted') { %>
+                <span class="chip chip-ok">Aceita</span>
+                <form action="/painel/candidaturas/<%= a.id %>/concluir" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn btn-small btn-outline">Concluir serviço</button>
+                </form>
+              <% } else if (a.status === 'completed') { %>
+                <span class="chip">Concluído</span>
+              <% } else { %>
+                <span class="chip chip-muted">Recusada</span>
+              <% } %>
+              <% if ((a.status === 'accepted' || a.status === 'completed')) { %>
+                <form action="/painel/candidaturas/<%= a.id %>/avaliar" method="POST" class="rate-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <select name="rating" required>
+                    <option value="5">★★★★★</option>
+                    <option value="4">★★★★</option>
+                    <option value="3">★★★</option>
+                    <option value="2">★★</option>
+                    <option value="1">★</option>
+                  </select>
+                  <button class="btn btn-small">Avaliar</button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+  </aside>
+</section>
+
+<%- include('partials/footer') %>

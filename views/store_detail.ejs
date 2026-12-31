@@ -1,0 +1,41 @@
+<%- include('partials/header') %>
+
+<section class="container section">
+  <p class="small"><a href="/lojas">← Voltar para lojas parceiras</a></p>
+
+  <div class="dash-head">
+    <div>
+      <h1><%= store.name %></h1>
+      <p class="section-sub">
+        📍 <strong><%= [store.neighborhood, store.city].filter(Boolean).join(' · ') || 'Região não informada' %></strong>
+        <% if (store.address) { %> · <%= store.address %><% } %>
+      </p>
+      <% if (store.sells) { %><p><strong>O que vende:</strong> <%= store.sells %></p><% } %>
+      <% if (store.description) { %><p class="vacancy-desc-full"><%= store.description %></p><% } %>
+    </div>
+  </div>
+
+  <div class="dash-card">
+    <h2>Produtos da loja (<%= products.length %>)</h2>
+    <p class="muted small">Catálogo e estoque informados pela loja. Por enquanto <strong>não há venda nem pagamento</strong> dentro do site — as informações são apenas para consulta.</p>
+    <% if (products.length === 0) { %>
+      <div class="empty-state"><p>Esta loja ainda não cadastrou produtos.</p></div>
+    <% } else { %>
+      <div class="rank-grid">
+        <% products.forEach(function (p) { %>
+          <article class="vacancy-card store-product">
+            <h3 class="vacancy-title"><%= p.name %></h3>
+            <div class="rank-meta"><strong><%= formatPrice(p.price) %></strong> · <%= p.stock %> em estoque</div>
+            <% if (p.description) { %><p class="vacancy-desc"><%= p.description %></p><% } %>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="notice notice-info">
+    O PMW Vagas apenas divulga as lojas parceiras; <strong>não nos responsabilizamos</strong> por produtos, preços, entregas ou acordos feitos diretamente com elas.
+  </div>
+</section>
+
+<%- include('partials/footer') %>

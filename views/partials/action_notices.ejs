@@ -1,0 +1,10 @@
+<%# Avisos de sucesso das ações de Contratar / Avaliar (redirect com ?ok=...). %>
+<% if (query.ok === 'contratado') { %>
+  <div class="container"><div class="notice notice-success">
+    Profissional contratado! Ele recebeu uma mensagem com o seu contato e foi marcado como <strong>trabalhando</strong>.
+  </div></div>
+<% } else if (query.ok === 'avaliacao') { %>
+  <div class="container"><div class="notice notice-success">
+    Avaliação enviada! Ela já conta no ranking do profissional e ele foi avisado nas mensagens.
+  </div></div>
+<% } %>

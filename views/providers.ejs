@@ -1,0 +1,60 @@
+<%- include('partials/header') %>
+<%- include('partials/action_notices') %>
+
+<section class="container section">
+  <h1>Lista de profissionais</h1>
+  <p class="section-sub">
+    Separada <strong>por profissão</strong> — começando pela <strong>construção civil</strong>.
+    A ordem segue as <strong>avaliações</strong>: quanto melhor avaliado, mais acima aparece.
+    <% if (!user) { %> <a href="/entrar?next=%2Fprestadores">Entre na sua conta</a> para ver o telefone, <strong>contratar</strong> e <strong>avaliar</strong> os profissionais.<% } else { %> Use <strong>Contratar</strong> nos profissionais disponíveis (o contato chega pelas mensagens) e <strong>Avaliar</strong> para dar sua nota. Profissionais “trabalhando” não podem ser contratados. <% } %>
+  </p>
+  <input type="search" id="filter" class="filter-input" placeholder="Filtrar profissão… (ex.: pedreiro, eletricista)">
+
+  <% if (groups.length === 0) { %>
+    <div class="empty-state">
+      <p>Ainda não há prestadores cadastrados. <a href="/cadastrar">Seja o primeiro!</a></p>
+    </div>
+  <% } %>
+
+  <% groups.forEach(function (group) { %>
+    <div class="rank-section filterable">
+      <h2 class="rank-cat"><%= group.category %></h2>
+      <% group.professions.forEach(function (prof) { %>
+        <div class="rank-profession" data-name="<%= prof.profession_name.toLowerCase() %>">
+          <h3><%= prof.profession_name %> <span class="chip"><%= prof.providers.length %></span></h3>
+          <ol class="rank-list">
+            <% prof.providers.forEach(function (prov, i) { %>
+              <li class="rank-card">
+                <span class="rank-pos <%= i === 0 ? 'gold' : '' %>">#<%= i + 1 %></span>
+                <img class="avatar" src="<%= prov.photo %>" alt="Foto de <%= prov.name %>">
+                <div class="rank-info">
+                  <strong><%= prov.name %></strong>
+                  <div class="stars"><%= stars(prov.avg_rating) %> <span><%= prov.review_count %> avaliação<%= prov.review_count === 1 ? '' : 'es' %></span></div>
+                  <div class="rank-meta">
+                    <%= prov.jobs_done %> trabalho<%= prov.jobs_done === 1 ? '' : 's' %>
+                    <% if (prov.neighborhood || prov.city) { %> · 📍 <%= [prov.neighborhood, prov.city].filter(Boolean).join(' · ') %><% } %>
+                    <% if (user) { %> · tel. <%= formatPhone(prov.phone) %><% } %>
+                  </div>
+                  <%- include('partials/provider_actions', { prov: prov }) %>
+                </div>
+                <% if (!prov.is_available) { %><span class="chip chip-busy">Trabalhando</span><% } else { %><span class="chip chip-ok">Disponível</span><% } %>
+              </li>
+            <% }); %>
+          </ol>
+        </div>
+      <% }); %>
+    </div>
+  <% }); %>
+</section>
+
+<script>
+  // Filtro simples por nome de profissão.
+  document.getElementById('filter').addEventListener('input', function () {
+    const q = this.value.trim().toLowerCase();
+    document.querySelectorAll('.rank-profession').forEach(function (el) {
+      el.style.display = !q || el.dataset.name.includes(q) ? '' : 'none';
+    });
+  });
+</script>
+
+<%- include('partials/footer') %>

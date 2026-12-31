@@ -1,0 +1,57 @@
+<%#
+  Seletor de várias profissões para prestadores.
+  Espera: professions, selectedIds (array), inputName, pickerKey.
+  Sem JavaScript, o <noscript> mostra um select múltiplo comum.
+%>
+<%
+  var pickerInputName = typeof inputName !== 'undefined' && inputName ? inputName : 'profession_ids';
+  var pickerKeyName = typeof pickerKey !== 'undefined' && pickerKey ? pickerKey : 'prof';
+  var selectedList = (typeof selectedIds !== 'undefined' && Array.isArray(selectedIds)) ? selectedIds.map(Number) : [];
+  var isSelected = function (id) { return selectedList.indexOf(Number(id)) !== -1; };
+%>
+<div class="prof-picker" id="<%= pickerKeyName %>-picker" data-input-name="<%= pickerInputName %>">
+  <label for="<%= pickerKeyName %>-profession-select">Profissões *
+    <span class="required-tag">pode escolher várias</span>
+    <select id="<%= pickerKeyName %>-profession-select" class="prof-picker-select">
+      <option value="">— Escolha uma profissão para adicionar —</option>
+      <% professions.forEach(function (p, idx) { %>
+        <% var prev = professions[idx - 1]; var next = professions[idx + 1]; %>
+        <% if (!prev || prev.category !== p.category) { %><optgroup label="<%= p.category %>"><% } %>
+        <option value="<%= p.id %>" <%= isSelected(p.id) ? 'disabled' : '' %>><%= p.name %></option>
+        <% if (!next || next.category !== p.category) { %></optgroup><% } %>
+      <% }); %>
+    </select>
+  </label>
+
+  <div class="prof-add-row">
+    <button type="button" class="btn btn-small btn-outline prof-add-btn" data-add-profession>+ Adicionar profissão</button>
+    <span class="muted small">Adicione quantas quiser — você aparece na lista de todas.</span>
+  </div>
+
+  <ul class="prof-chips" data-selected-list aria-live="polite">
+    <% professions.forEach(function (p) { if (isSelected(p.id)) { %>
+      <li class="prof-chip" data-id="<%= p.id %>">
+        <input type="hidden" name="<%= pickerInputName %>" value="<%= p.id %>">
+        <span><%= p.name %></span>
+        <button type="button" class="prof-chip-remove" data-remove-profession aria-label="Remover <%= p.name %>">×</button>
+      </li>
+    <% } }); %>
+  </ul>
+
+  <p class="muted small prof-hint">
+    A primeira profissão adicionada fica como principal. Todas valem para vagas, fila de convites e lista de profissionais.
+  </p>
+
+  <noscript>
+    <label>Sem JavaScript: segure Ctrl (ou Cmd) para marcar várias profissões *
+      <select name="<%= pickerInputName %>" multiple size="8">
+        <% professions.forEach(function (p, idx) { %>
+          <% var prev = professions[idx - 1]; var next = professions[idx + 1]; %>
+          <% if (!prev || prev.category !== p.category) { %><optgroup label="<%= p.category %>"><% } %>
+          <option value="<%= p.id %>" <%= isSelected(p.id) ? 'selected' : '' %>><%= p.name %></option>
+          <% if (!next || next.category !== p.category) { %></optgroup><% } %>
+        <% }); %>
+      </select>
+    </label>
+  </noscript>
+</div>

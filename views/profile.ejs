@@ -1,0 +1,68 @@
+<%- include('partials/header') %>
+
+<% if (query.ok) { %>
+  <div class="container"><div class="notice notice-success">Perfil atualizado!</div></div>
+<% } %>
+
+<section class="container auth-page">
+  <div class="auth-card">
+    <h1>Meu perfil</h1>
+
+    <% if (errors.length) { %>
+      <div class="notice notice-error"><ul><% errors.forEach(function (e) { %><li><%= e %></li><% }); %></ul></div>
+    <% } %>
+
+    <form action="/painel/perfil" method="POST" enctype="multipart/form-data" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <label>Nome *
+        <input type="text" name="name" required minlength="3" value="<%= user.name %>">
+      </label>
+
+      <label>Telefone (não pode ser alterado)
+        <input type="text" value="<%= phoneFormatted %>" disabled>
+        <small>O telefone é sua chave de acesso ao site.</small>
+      </label>
+
+      <label>Foto de perfil atual
+        <div class="current-photo"><img class="avatar avatar-lg" src="<%= user.photo %>" alt="Foto atual"></div>
+      </label>
+
+      <label>Trocar foto
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+      </label>
+
+      <% if (user.is_provider) { %>
+        <%- include('partials/profession_picker', {
+          professions: professions,
+          selectedIds: typeof selectedProfessionIds !== 'undefined' ? selectedProfessionIds : (user.profession_id ? [user.profession_id] : []),
+          inputName: 'profession_ids',
+          pickerKey: 'perfil',
+        }) %>
+      <% } %>
+
+      <label>Sobre você
+        <textarea name="about" rows="3" maxlength="500"><%= user.about || '' %></textarea>
+      </label>
+
+      <% if (!user.is_store) { %>
+        <label>Endereço (opcional)
+          <input type="text" name="address" value="<%= user.address || '' %>" placeholder="Rua, número, complemento">
+        </label>
+        <div class="two-col">
+          <label>Bairro (opcional)
+            <input type="text" name="neighborhood" value="<%= user.neighborhood || '' %>" placeholder="Ex.: Centro">
+            <small>Seu bairro é usado para mostrar primeiro as lojas da sua região.</small>
+          </label>
+          <label>Cidade (opcional)
+            <input type="text" name="city" value="<%= user.city || '' %>" placeholder="Ex.: São Paulo">
+          </label>
+        </div>
+      <% } %>
+
+      <button type="submit" class="btn btn-primary btn-lg">Salvar alterações</button>
+    </form>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

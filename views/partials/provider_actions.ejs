@@ -1,0 +1,28 @@
+<%# Ações do profissional cadastrado: Contratar (se disponível) e Avaliar (nota 1–5). %>
+<% if (typeof user !== 'undefined' && user && user.id !== prov.id) { %>
+  <div class="provider-actions">
+    <% if (prov.is_available) { %>
+      <form action="/prestadores/<%= prov.id %>/contratar" method="POST" class="inline-form"
+            onsubmit="return confirm('Contratar este profissional? Ele receberá uma mensagem com o seu contato e ficará marcado como trabalhando.')">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-small btn-primary">Contratar</button>
+      </form>
+    <% } %>
+    <details class="rate-box">
+      <summary class="btn btn-small btn-outline">Avaliar</summary>
+      <form action="/prestadores/<%= prov.id %>/avaliar" method="POST" class="rate-box-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label>Nota de 1 a 5 *
+          <select name="rating" required>
+            <option value="5">★★★★★ — Excelente (5)</option>
+            <option value="4">★★★★ — Muito bom (4)</option>
+            <option value="3">★★★ — Bom (3)</option>
+            <option value="2">★★ — Regular (2)</option>
+            <option value="1">★ — Ruim (1)</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-small btn-primary">Enviar avaliação</button>
+      </form>
+    </details>
+  </div>
+<% } %>

@@ -1,0 +1,135 @@
+<%- include('partials/header') %>
+<%- include('partials/action_notices') %>
+
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <h1>Encontre o profissional certo ou a vaga ideal</h1>
+      <p class="hero-sub">
+        Prestadores de serviço cadastrados, ranqueados pelas <strong>avaliações</strong> —
+        quanto melhor avaliado, mais alto na lista. E todas as vagas passam por
+        <strong>aprovação manual</strong> antes de serem publicadas.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="/cadastrar">Quero me cadastrar</a>
+        <a class="btn btn-outline btn-lg" href="/prestadores">Ver profissionais</a>
+      </div>
+      <div class="hero-stats">
+        <div><strong><%= stats.professions %></strong><span>profissões</span></div>
+        <div><strong><%= stats.providers %></strong><span>prestadores</span></div>
+        <div><strong><%= stats.vacancies %></strong><span>vagas abertas</span></div>
+      </div>
+    </div>
+    <div class="hero-search">
+      <form action="/buscar" method="GET" class="search-form">
+        <label for="q">Procurando um profissional que já trabalhou?</label>
+        <div class="search-row">
+          <input type="text" id="q" name="q" placeholder="Nome ou telefone do profissional…">
+          <button class="btn btn-primary" type="submit">Buscar</button>
+        </div>
+        <small>Busca por nome ou telefone. <a href="/entrar">Entre na sua conta</a> para ver o contato.</small>
+      </form>
+    </div>
+  </div>
+</section>
+
+<% if (user && user.is_provider) { %>
+<section class="container availability-strip">
+  <% if (user.is_available) { %>
+    <span class="dot dot-green"></span> Você está <strong>disponível</strong> para novas vagas.
+  <% } else { %>
+    <span class="dot dot-amber"></span> Você está marcado como <strong>trabalhando</strong> — não aparece como opção em novas vagas.
+    <form action="/painel/disponibilidade" method="POST" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="available" value="1">
+      <button class="btn btn-small btn-outline">Ficar disponível</button>
+    </form>
+  <% } %>
+</section>
+<% } %>
+
+<section class="container section">
+  <h2>Vagas de trabalho por profissão</h2>
+  <p class="section-sub">Cada profissão tem seu próprio carrossel. Role para o lado para ver todas as vagas.</p>
+
+  <% if (groups.length === 0) { %>
+    <div class="empty-state">
+      <p>Nenhuma vaga publicada ainda. As vagas passam por aprovação manual antes de aparecer aqui.</p>
+      <a class="btn btn-primary" href="/painel">Publicar a primeira vaga</a>
+    </div>
+  <% } %>
+
+  <% groups.forEach(function (group) { %>
+    <div class="carousel-block" id="prof-<%= group.profession_id %>">
+      <div class="carousel-head">
+        <h3>
+          <%= group.profession_name %>
+          <span class="chip"><%= group.vacancies.length %> vaga<%= group.vacancies.length > 1 ? 's' : '' %></span>
+        </h3>
+        <div class="carousel-nav">
+          <button type="button" class="carousel-btn" data-dir="-1" aria-label="Anterior">‹</button>
+          <button type="button" class="carousel-btn" data-dir="1" aria-label="Próximo">›</button>
+        </div>
+      </div>
+      <div class="carousel" tabindex="0">
+        <% group.vacancies.forEach(function (v) { %>
+          <div class="carousel-item">
+            <%- include('partials/vacancy_card', { v: v }) %>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  <% }); %>
+</section>
+
+<section class="container section">
+  <div class="two-col">
+    <div>
+      <h2>Como funciona a lista de profissionais</h2>
+      <ol class="how-list">
+        <li>O prestador se cadastra com <strong>nome, telefone e foto</strong> e escolhe sua profissão.</li>
+        <li>A lista é separada <strong>por profissão</strong>, começando pela <strong>construção civil</strong>.</li>
+        <li>Quanto <strong>melhor avaliado</strong>, mais acima o prestador aparece.</li>
+        <li>Prestador <strong>trabalhando</strong> não aparece como opção para se candidatar a novas vagas.</li>
+        <li>Quem contrata pode buscar quem já trabalhou pelo <strong>nome ou telefone</strong>.</li>
+      </ol>
+      <a class="btn btn-primary" href="/prestadores">Ver a lista completa</a>
+    </div>
+    <div>
+      <h2>Como funcionam as vagas</h2>
+      <ol class="how-list">
+        <li>Qualquer pessoa cadastrada pode <strong>publicar vagas</strong> no painel individual.</li>
+        <li>A vaga começa com o <strong>tipo de profissional obrigatório</strong> — só depois a descrição.</li>
+        <li><strong>Telefone na descrição? Não passa.</strong> O contato é feito pelo painel de mensagens.</li>
+        <li>Todas as vagas passam por <strong>aprovação manual</strong> antes de serem publicadas.</li>
+        <li>A vaga fica visível por até <strong>7 dias</strong>. Se não conseguir profissional, é preciso <strong>refazer a solicitação</strong>.</li>
+        <li>Candidatou-se? Aguarde a resposta — <strong>não é possível se candidatar de novo</strong> até ela chegar.</li>
+      </ol>
+      <a class="btn btn-outline" href="/vagas">Ver todas as vagas</a>
+    </div>
+  </div>
+</section>
+
+<% if (rankingPreview.length && rankingPreview[0].professions.length) { %>
+<section class="container section">
+  <h2>Melhores avaliados · Construção Civil</h2>
+  <div class="rank-grid">
+    <% rankingPreview[0].professions.slice(0, 3).forEach(function (prof) { %>
+      <% prof.providers.slice(0, 2).forEach(function (prov, i) { %>
+        <div class="rank-card">
+          <img class="avatar" src="<%= prov.photo %>" alt="Foto de <%= prov.name %>">
+          <div class="rank-info">
+            <strong><%= prov.name %></strong>
+            <div class="rank-meta"><%= prof.profession_name %><%= i === 0 ? ' · top da lista' : '' %></div>
+            <div class="stars"><%= stars(prov.avg_rating) %> <span><%= prov.review_count %> avaliação<%= prov.review_count === 1 ? '' : 'es' %></span></div>
+            <%- include('partials/provider_actions', { prov: prov }) %>
+          </div>
+          <% if (!prov.is_available) { %><span class="chip chip-busy">Trabalhando</span><% } else { %><span class="chip chip-ok">Disponível</span><% } %>
+        </div>
+      <% }); %>
+    <% }); %>
+  </div>
+</section>
+<% } %>
+
+<%- include('partials/footer') %>

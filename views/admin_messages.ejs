@@ -1,0 +1,54 @@
+<%- include('partials/header') %>
+
+<section class="container section">
+  <div class="dash-head">
+    <div>
+      <h1>Mensagens dos usuários</h1>
+      <p class="section-sub">
+        Acesso do administrador a <strong>todas as mensagens</strong> do site — das mais novas para as mais antigas.
+        Mensagens com <strong><%= messageTtlDays %> dias ou mais são excluídas automaticamente</strong>.
+      </p>
+    </div>
+    <div class="dash-actions">
+      <a class="btn btn-ghost" href="/admin">← Voltar ao admin</a>
+    </div>
+  </div>
+
+  <div class="dash-stats">
+    <div class="stat"><strong><%= total %></strong><span>mensagens no total</span></div>
+    <div class="stat"><strong><%= unreadTotal %></strong><span>ainda não lidas</span></div>
+    <div class="stat"><strong><%= messages.length %></strong><span>nesta página</span></div>
+  </div>
+
+  <div class="dash-card">
+    <% if (messages.length === 0) { %>
+      <p class="muted">Nenhuma mensagem no momento. As mensagens duram até 3 dias antes de serem excluídas automaticamente.</p>
+    <% } %>
+    <div class="msg-list">
+      <% messages.forEach(function (m) { %>
+        <div class="msg-item <%= m.read_at ? '' : 'unread' %>">
+          <img class="avatar avatar-sm" src="<%= m.sender_photo || '/img/avatar-padrao.png' %>" alt="">
+          <div class="msg-body">
+            <div class="msg-head">
+              <strong><%= m.sender_name %></strong>
+              <span class="muted" aria-hidden="true">→</span>
+              <strong><%= m.receiver_name %></strong>
+              <span class="chip chip-<%= messageChipClass(m.type) %>"><%= m.type_label %></span>
+              <% if (!m.read_at) { %><span class="badge">não lida</span><% } %>
+              <span class="rank-meta"><%= m.time_ago %></span>
+            </div>
+            <p><%= m.body %></p>
+            <div class="rank-meta">
+              De: <%= m.sender_name %> (tel. <%= formatPhone(m.sender_phone) %>) ·
+              Para: <%= m.receiver_name %> (tel. <%= formatPhone(m.receiver_phone) %>)
+              <% if (m.vacancy_id) { %> · <a href="/vaga/<%= m.vacancy_id %>">vaga: <%= m.vacancy_title %></a><% } %>
+            </div>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+    <%- include('partials/pagination', { pager: pager }) %>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

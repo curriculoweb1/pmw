@@ -1,0 +1,26 @@
+<%# Card de vaga usado nos carrosséis e listagens %>
+<article class="vacancy-card">
+  <div class="vacancy-card-head">
+    <span class="chip chip-profession"><%= v.profession_name %></span>
+    <% if (v.status === 'filled') { %><span class="chip chip-muted">Preenchida</span><% } %>
+  </div>
+  <h3 class="vacancy-title"><a href="/vaga/<%= v.id %>"><%= v.title %></a></h3>
+  <p class="vacancy-desc"><%= v.description.length > 140 ? v.description.slice(0, 140) + '…' : v.description %></p>
+  <div class="vacancy-meta">
+    <span><%= v.seeker_name %></span>
+    <span>· <%= v.time_ago || v.created_at %></span>
+  </div>
+  <div class="vacancy-actions">
+    <% if (user) { %>
+      <% if (user.id === v.seeker_id) { %>
+        <a class="btn btn-small btn-outline" href="/vaga/<%= v.id %>">Ver candidaturas</a>
+      <% } else if (!user.is_available) { %>
+        <span class="btn btn-small btn-disabled" title="Você está marcado como 'trabalhando'">Você está trabalhando</span>
+      <% } else { %>
+        <a class="btn btn-small btn-primary" href="/vaga/<%= v.id %>">Ver e me candidatar</a>
+      <% } %>
+    <% } else { %>
+      <a class="btn btn-small btn-outline" href="/vaga/<%= v.id %>">Ver detalhes</a>
+    <% } %>
+  </div>
+</article>
