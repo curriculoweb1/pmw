@@ -8,6 +8,41 @@
     A ordem segue as <strong>avaliações</strong>: quanto melhor avaliado, mais acima aparece.
     <% if (!user) { %> <a href="/entrar?next=%2Fprestadores">Entre na sua conta</a> para ver o telefone, <strong>contratar</strong> e <strong>avaliar</strong> os profissionais.<% } else { %> Use <strong>Contratar</strong> nos profissionais disponíveis (o contato chega pelas mensagens) e <strong>Avaliar</strong> para dar sua nota. Profissionais “trabalhando” não podem ser contratados. <% } %>
   </p>
+
+  <% if (typeof topRated !== 'undefined' && topRated.length) { %>
+    <div class="carousel-block" id="melhores-avaliados">
+      <div class="carousel-head">
+        <h2>Melhores avaliados</h2>
+        <div class="carousel-nav">
+          <button type="button" class="carousel-btn" data-dir="-1" aria-label="Anterior">‹</button>
+          <button type="button" class="carousel-btn" data-dir="1" aria-label="Próximo">›</button>
+        </div>
+      </div>
+      <div class="carousel" tabindex="0">
+        <% topRated.forEach(function (prov, i) { %>
+          <div class="carousel-item">
+            <div class="rank-card top-rated-card">
+              <span class="rank-pos <%= i === 0 ? 'gold' : '' %>">#<%= i + 1 %></span>
+              <img class="avatar" src="<%= prov.photo %>" alt="Foto de <%= prov.name %>">
+              <div class="rank-info">
+                <strong><%= prov.name %></strong>
+                <div class="rank-meta"><%= prov.profession_name %></div>
+                <div class="stars"><%= stars(prov.avg_rating) %> <span><%= prov.review_count %> avaliação<%= prov.review_count === 1 ? '' : 'ões' %></span></div>
+                <div class="rank-meta">
+                  <%= prov.jobs_done %> trabalho<%= prov.jobs_done === 1 ? '' : 's' %>
+                  <% if (prov.neighborhood || prov.city) { %> · 📍 <%= [prov.neighborhood, prov.city].filter(Boolean).join(' · ') %><% } %>
+                  <% if (user) { %> · tel. <%= formatPhone(prov.phone) %><% } %>
+                </div>
+                <%- include('partials/provider_actions', { prov: prov }) %>
+              </div>
+              <% if (!prov.is_available) { %><span class="chip chip-busy">Trabalhando</span><% } else { %><span class="chip chip-ok">Disponível</span><% } %>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  <% } %>
+
   <input type="search" id="filter" class="filter-input" placeholder="Filtrar profissão… (ex.: pedreiro, eletricista)">
 
   <% if (groups.length === 0) { %>

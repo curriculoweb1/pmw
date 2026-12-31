@@ -110,26 +110,6 @@
   </div>
 </section>
 
-<% if (rankingPreview.length && rankingPreview[0].professions.length) { %>
-<section class="container section">
-  <h2>Melhores avaliados · Construção Civil</h2>
-  <div class="rank-grid">
-    <% rankingPreview[0].professions.slice(0, 3).forEach(function (prof) { %>
-      <% prof.providers.slice(0, 2).forEach(function (prov, i) { %>
-        <div class="rank-card">
-          <img class="avatar" src="<%= prov.photo %>" alt="Foto de <%= prov.name %>">
-          <div class="rank-info">
-            <strong><%= prov.name %></strong>
-            <div class="rank-meta"><%= prof.profession_name %><%= i === 0 ? ' · top da lista' : '' %></div>
-            <div class="stars"><%= stars(prov.avg_rating) %> <span><%= prov.review_count %> avaliação<%= prov.review_count === 1 ? '' : 'es' %></span></div>
-            <%- include('partials/provider_actions', { prov: prov }) %>
-          </div>
-          <% if (!prov.is_available) { %><span class="chip chip-busy">Trabalhando</span><% } else { %><span class="chip chip-ok">Disponível</span><% } %>
-        </div>
-      <% }); %>
-    <% }); %>
-  </div>
-</section>
-<% } %>
+
 
 <%- include('partials/footer') %>

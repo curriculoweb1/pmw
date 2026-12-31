@@ -197,6 +197,11 @@ label small { display: block; margin-top: 4px; color: var(--muted); font-weight:
 .rank-card { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 12px 14px; }
 .rank-card .stars { font-size: .85rem; }
+.top-rated-card { flex-direction: column; align-items: flex-start; height: 100%; gap: 8px; }
+.top-rated-card .rank-pos { position: absolute; top: 10px; right: 10px; }
+.top-rated-card .avatar { width: 64px; height: 64px; }
+.top-rated-card .rank-info { width: 100%; }
+.top-rated-card .chip-busy, .top-rated-card .chip-ok { margin-top: auto; }
 .rank-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rank-pos { font-weight: 800; color: var(--muted); font-size: .9rem; width: 34px; flex-shrink: 0; }
 .rank-pos.gold { color: var(--amber); }

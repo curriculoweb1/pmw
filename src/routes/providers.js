@@ -2,18 +2,23 @@
 // ordenada pelas avaliações — quanto melhor avaliado, mais acima — e ações
 // diretas: Contratar (profissionais disponíveis) e Avaliar (profissionais cadastrados).
 const express = require('express');
-const { getProvidersGroupedByProfession } = require('../services/ranking');
+const { getProvidersGroupedByProfession, getSearchableProviders } = require('../services/ranking');
 const { hireProvider, rateProvider } = require('../services/providers');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
 router.get('/prestadores', async (req, res) => {
+  const [groups, topRated] = await Promise.all([
+    getProvidersGroupedByProfession(),
+    getSearchableProviders(),
+  ]);
   res.render('providers', {
     title: 'Lista de profissionais — PMW Vagas',
     metaTitle: 'Profissionais por profissão — PMW Vagas',
     metaDescription: 'Veja profissionais avaliados por clientes, separados por profissão: Construção Civil, reformas, beleza, tecnologia e muito mais. Contrate ou avalie no PMW Vagas.',
-    groups: await getProvidersGroupedByProfession(),
+    groups,
+    topRated: topRated.slice(0, 12),
   });
 });
 

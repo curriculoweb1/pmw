@@ -2,7 +2,6 @@
 const express = require('express');
 const { db, getProfessions } = require('../db');
 const { approvedVacanciesGroupedByProfession } = require('../services/vacancies');
-const { getProvidersGroupedByProfession } = require('../services/ranking');
 
 const router = express.Router();
 
@@ -19,7 +18,6 @@ router.get('/', async (req, res) => {
     metaDescription: 'Encontre profissionais avaliados por profissão ou publique sua vaga grátis. Construção Civil, reformas, beleza, tecnologia e muito mais — tudo no PMW Vagas.',
     groups,
     professions: await getProfessions(),
-    rankingPreview: (await getProvidersGroupedByProfession()).slice(0, 1), // Construção Civil em destaque
     stats,
   });
 });
