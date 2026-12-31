@@ -8,6 +8,7 @@ Plataforma de **prestadores de serviço** e **vagas de trabalho** feita em **Nod
 - Página inicial com **um carrossel de vagas para cada profissão**.
 - **Fila de pedidos de contratação**: profissionais da profissão recebem o convite da vaga, **sem repetição** (fila processada a cada 60s no servidor local, nas requisições na Vercel e pelo botão no painel admin).
 - **Painel de mensagens** individual: respostas de candidaturas e convites de vagas.
+- **Lojas parceiras**: o administrador gerencia todas as lojas em `/admin/lojas` (aprovar/recusar, editar dados/endereço, cadastrar/editar/excluir produtos e excluir lojas), e cada responsável tem seu próprio painel de configurações em `/painel/loja`.
 - Busca de profissional **por nome ou telefone**.
 - Não é possível **se candidatar de novo** até chegar a resposta; prestador **ocupado (trabalhando)** não aparece como opção para novas vagas.
 - **Telefone na descrição da vaga é bloqueado** e o tipo de profissional é **obrigatório** antes da descrição.
@@ -82,8 +83,8 @@ vercel.json                # preset Express
 
 ## Publicar no Git e na Vercel
 
-- Repositório: <https://github.com/Victor-Jhonatan/pmwvagas>
-- Projeto Vercel: <https://vercel.com/pmw15/pmwvagas>
+- Repositório: <https://github.com/curriculoweb1/pmw>
+- Projeto Vercel: <https://vercel.com/pmw15/pmw> (produção: <https://pmwvagas.vercel.app>)
 
 ### 1. Enviar o código
 
@@ -92,13 +93,13 @@ git init
 git add .
 git commit -m "PMW Vagas - primeira versão"
 git branch -M main
-git remote add origin https://github.com/Victor-Jhonatan/pmwvagas.git
+git remote add origin https://github.com/curriculoweb1/pmw.git
 git push -u origin main
 ```
 
 ### 2. Configurar o projeto na Vercel
 
-1. Em **Settings → Git**, conecte o repositório `Victor-Jhonatan/pmwvagas` (branch de produção `main`).
+1. Em **Settings → Git**, conecte o repositório `curriculoweb1/pmw` (branch de produção `main`).
 2. Em **Settings → General → Framework Preset**, use **Express** (o `vercel.json` também define `"framework": "express"`). Não é necessário Build Command nem Output Directory.
 3. Em **Settings → Environment Variables**, cadastre (para Production e Preview):
 

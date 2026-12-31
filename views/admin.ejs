@@ -7,6 +7,7 @@
       <p class="section-sub"><strong>Painel exclusivo do administrador</strong> (diferente do painel do usuário): aqui você <strong>revisa as candidaturas</strong>, <strong>aprova manualmente cada vaga</strong>, pode <strong>excluir publicações e usuários</strong>, controla a fila de pedidos de contratação e vê as <strong>mensagens de todos os usuários</strong>.</p>
     </div>
     <div class="dash-actions">
+      <a class="btn btn-primary" href="/admin/lojas">Gerenciar todas as lojas (<%= stats.stores %>)</a>
       <a class="btn btn-outline" href="/admin/mensagens">Todas as mensagens dos usuários (<%= stats.messages %>)</a>
       <a class="btn btn-ghost" href="/painel">Ir para o painel do usuário</a>
     </div>
@@ -72,7 +73,7 @@
 
     <div class="dash-card">
       <h2>Lojas para aprovar (<%= pendingStores.length %>)</h2>
-      <p class="muted small">A loja só aparece na vitrine após sua aprovação. Endereço e bairro são obrigatórios e definem a ordem por região.</p>
+      <p class="muted small">A loja só aparece na vitrine após sua aprovação. Endereço e bairro são obrigatórios e definem a ordem por região. Para editar ou excluir qualquer loja, abra <a href="/admin/lojas">Administração de lojas</a>.</p>
       <% if (pendingStores.length === 0) { %><p class="muted">Nenhuma loja pendente.</p><% } %>
       <% pendingStores.forEach(function (s) { %>
         <div class="admin-vacancy">
@@ -84,6 +85,7 @@
             <% if (s.description) { %><p class="small"><%= s.description %></p><% } %>
           </div>
           <div class="app-actions">
+            <a class="btn btn-small btn-outline" href="/admin/lojas/<%= s.id %>">Configurar</a>
             <form action="/admin/lojas/<%= s.id %>/decisao" method="POST">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="decision" value="approve">

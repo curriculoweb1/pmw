@@ -33,6 +33,27 @@ async function getStoreByUser(userId) {
   return db.prepare('SELECT * FROM stores WHERE user_id = ?').get(userId) || null;
 }
 
+/** Loja pelo id (usado pelo painel de administração). */
+async function getStoreById(storeId) {
+  return db.prepare('SELECT * FROM stores WHERE id = ?').get(storeId) || null;
+}
+
+/** Todas as lojas, com responsável e contagem de produtos (painel do administrador). */
+async function listAllStores() {
+  return db.prepare(`
+    SELECT s.*, u.name AS owner_name, u.phone AS owner_phone,
+      (SELECT COUNT(*) FROM store_products p WHERE p.store_id = s.id) AS product_count
+    FROM stores s JOIN users u ON u.id = s.user_id
+    ORDER BY CASE s.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, s.created_at DESC
+  `).all();
+}
+
+/** Mantém bairro/cidade/endereço e o perfil de loja da conta sincronizados com a loja. */
+async function syncStoreOwner(store) {
+  await db.prepare('UPDATE users SET neighborhood = ?, city = ?, address = ?, is_store = 1 WHERE id = ?')
+    .run(store.neighborhood, store.city, store.address, store.user_id);
+}
+
 /** Loja aprovada pelo slug (vitrine pública). */
 async function getApprovedStoreBySlug(slug) {
   return db.prepare("SELECT * FROM stores WHERE slug = ? AND status = 'approved'").get(slug) || null;
@@ -160,15 +181,18 @@ async function createStoreForUser(userId, body) {
   return { ok: true, store: await db.prepare('SELECT * FROM stores WHERE id = ?').get(info.lastInsertRowid) };
 }
 
-/** A loja edita dados e endereço; o slug acompanha o nome. */
+/** A loja (ou o administrador) edita dados e endereço; o slug acompanha o nome.
+ *  Se a loja havia sido recusada, a edição a devolve para análise do administrador. */
 async function updateStore(storeId, body) {
   const store = await db.prepare('SELECT * FROM stores WHERE id = ?').get(storeId);
   if (!store) return { ok: false, errors: ['Loja não encontrada.'] };
   const { errors, values } = parseStoreFields(body);
   if (errors.length) return { ok: false, errors };
   const slug = await uniqueSlug(values.name, store.id);
+  const resubmit = store.status === 'rejected';
   await db.prepare(`
-    UPDATE stores SET name = ?, slug = ?, description = ?, sells = ?, address = ?, neighborhood = ?, city = ?
+    UPDATE stores SET name = ?, slug = ?, description = ?, sells = ?, address = ?, neighborhood = ?, city = ?,
+      status = ?, rejection_reason = ?, decided_at = ?
     WHERE id = ?
   `).run(
     values.name,
@@ -178,9 +202,21 @@ async function updateStore(storeId, body) {
     values.address,
     values.neighborhood,
     values.city,
+    resubmit ? 'pending' : store.status,
+    resubmit ? '' : store.rejection_reason,
+    resubmit ? null : store.decided_at,
     store.id,
   );
   return { ok: true, store: await db.prepare('SELECT * FROM stores WHERE id = ?').get(store.id) };
+}
+
+/** Exclusão definitiva de uma loja pelo administrador (produtos removidos em cascata). */
+async function deleteStore(storeId) {
+  const store = await db.prepare('SELECT * FROM stores WHERE id = ?').get(storeId);
+  if (!store) return { ok: false, error: 'Loja não encontrada.' };
+  await db.prepare('DELETE FROM stores WHERE id = ?').run(storeId);
+  await db.prepare('UPDATE users SET is_store = 0 WHERE id = ?').run(store.user_id);
+  return { ok: true, userId: store.user_id };
 }
 
 /** Aprovação/recusa manual feita pelo administrador. */
@@ -238,6 +274,9 @@ module.exports = {
   normalizeText,
   slugify,
   getStoreByUser,
+  getStoreById,
+  listAllStores,
+  syncStoreOwner,
   getApprovedStoreBySlug,
   listApprovedStores,
   listStoreLocations,
@@ -247,6 +286,7 @@ module.exports = {
   parseStoreFields,
   createStoreForUser,
   updateStore,
+  deleteStore,
   decideStore,
   addProduct,
   updateProduct,

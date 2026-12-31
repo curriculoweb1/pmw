@@ -1,0 +1,100 @@
+<%# Parcial compartilhado pelo painel do dono da loja (/painel/loja) e pelo
+    painel de administração (/admin/lojas/:id). panelPrefix define as ações. %>
+<% if (!isAdmin) { %>
+  <% if (store.status === 'pending') { %>
+    <div class="notice notice-info"><strong>Aguardando aprovação:</strong> sua loja ainda não aparece na vitrine pública. O administrador vai revisar os dados e aprovar o cadastro.</div>
+  <% } else if (store.status === 'rejected') { %>
+    <div class="notice notice-error"><strong>Cadastro recusado<% if (store.rejection_reason) { %>: <%= store.rejection_reason %><% } %></strong>. Corrija os dados abaixo e salve para uma nova análise.</div>
+  <% } else { %>
+    <div class="notice notice-success"><strong>Loja publicada!</strong> Ela já aparece em <a href="/lojas">Lojas parceiras</a>, priorizada pelo bairro informado.</div>
+  <% } %>
+<% } %>
+
+<div class="dash-grid">
+  <div class="dash-card">
+    <h2 id="configuracoes">Configurações da loja (dados e endereço)</h2>
+    <form action="<%= panelPrefix %>/dados" method="POST" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Nome da loja *
+        <input type="text" name="name" required minlength="2" maxlength="120" value="<%= form ? form.name : store.name %>">
+      </label>
+      <label>Descrição da loja
+        <textarea name="description" rows="4" maxlength="1500" placeholder="Apresente sua loja, horário, diferenciais…"><%= form ? form.description : (store.description || '') %></textarea>
+      </label>
+      <label>O que a loja vende
+        <input type="text" name="sells" maxlength="500" value="<%= form ? form.sells : (store.sells || '') %>" placeholder="Ex.: materiais de construção, ferramentas">
+      </label>
+      <label>Endereço (rua, número, complemento) *
+        <input type="text" name="address" required minlength="3" maxlength="300" value="<%= form ? form.address : (store.address || '') %>">
+      </label>
+      <div class="two-col">
+        <label>Bairro *
+          <input type="text" name="neighborhood" required minlength="2" maxlength="120" value="<%= form ? form.neighborhood : (store.neighborhood || '') %>">
+          <small>Usado para priorizar sua loja na vitrine.</small>
+        </label>
+        <label>Cidade
+          <input type="text" name="city" maxlength="120" value="<%= form ? form.city : (store.city || '') %>">
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary">Salvar configurações da loja</button>
+    </form>
+  </div>
+
+  <div class="dash-card">
+    <h2>Cadastrar produto</h2>
+    <p class="muted small">Preço é apenas informativo no catálogo; não existe carrinho, venda ou pagamento.</p>
+    <form action="<%= panelPrefix %>/produtos" method="POST" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Nome do produto *
+        <input type="text" name="name" required minlength="2" maxlength="120" value="<%= productForm ? productForm.name : '' %>" placeholder="Ex.: Cimento 50kg">
+      </label>
+      <label>Descrição do produto
+        <textarea name="description" rows="3" maxlength="1000" placeholder="Detalhes, marca, medidas…"><%= productForm ? productForm.description : '' %></textarea>
+      </label>
+      <div class="two-col">
+        <label>Preço (R$, informativo)
+          <input type="number" name="price" min="0" step="0.01" value="<%= productForm ? productForm.price : '0' %>">
+        </label>
+        <label>Quantidade em estoque *
+          <input type="number" name="stock" min="0" step="1" required value="<%= productForm ? productForm.stock : '0' %>">
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary">Adicionar produto</button>
+    </form>
+  </div>
+</div>
+
+<div class="dash-card" style="margin-top:18px">
+  <h2>Produtos cadastrados (<%= products.length %>)</h2>
+  <% if (products.length === 0) { %>
+    <div class="empty-state"><p>Nenhum produto cadastrado ainda.</p></div>
+  <% } %>
+  <% products.forEach(function (p) { %>
+    <div class="store-product-row">
+      <form action="<%= panelPrefix %>/produtos/<%= p.id %>/editar" method="POST" class="store-product-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="two-col">
+          <label>Nome
+            <input type="text" name="name" required minlength="2" maxlength="120" value="<%= p.name %>">
+          </label>
+          <div class="two-col">
+            <label>Preço (R$)
+              <input type="number" name="price" min="0" step="0.01" value="<%= p.price %>">
+            </label>
+            <label>Estoque
+              <input type="number" name="stock" min="0" step="1" required value="<%= p.stock %>">
+            </label>
+          </div>
+        </div>
+        <label>Descrição
+          <input type="text" name="description" maxlength="1000" value="<%= p.description || '' %>">
+        </label>
+        <button type="submit" class="btn btn-small btn-outline">Salvar alterações</button>
+      </form>
+      <form action="<%= panelPrefix %>/produtos/<%= p.id %>/excluir" method="POST" class="store-product-del">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-small btn-danger">Excluir</button>
+      </form>
+    </div>
+  <% }); %>
+</div>

@@ -1,0 +1,83 @@
+<%- include('partials/header') %>
+<%- include('partials/action_notices') %>
+
+<section class="container section">
+  <div class="dash-head">
+    <div>
+      <h1>Administração de lojas</h1>
+      <p class="section-sub"><strong>Painel exclusivo do administrador:</strong> aprove ou recuse lojas, edite dados, endereço e produtos de <strong>qualquer loja</strong> e exclua cadastros. Cada responsável também mantém o próprio painel de configurações em <code>/painel/loja</code>.</p>
+    </div>
+    <div class="dash-actions">
+      <a class="btn btn-ghost" href="/admin">Voltar à administração</a>
+      <a class="btn btn-outline" href="/lojas">Ver vitrine de lojas</a>
+    </div>
+  </div>
+
+  <% if (query.msg === 'loja-aprovada') { %>
+    <div class="notice notice-success">Loja aprovada e publicada na vitrine!</div>
+  <% } else if (query.msg === 'loja-recusada') { %>
+    <div class="notice notice-info">Cadastro de loja recusado; a loja foi avisada no painel.</div>
+  <% } else if (query.msg === 'loja-excluida') { %>
+    <div class="notice notice-success">Loja excluída definitivamente, junto com seus produtos. A conta do responsável continua ativa sem perfil de loja.</div>
+  <% } %>
+
+  <div class="dash-stats">
+    <div class="stat"><strong><%= stats.total %></strong><span>lojas cadastradas</span></div>
+    <div class="stat"><strong><%= stats.pending %></strong><span>aguardando aprovação</span></div>
+    <div class="stat"><strong><%= stats.approved %></strong><span>publicadas na vitrine</span></div>
+    <div class="stat"><strong><%= stats.rejected %></strong><span>recusadas</span></div>
+  </div>
+
+  <div class="dash-card">
+    <h2>Todas as lojas (<%= stores.length %>)</h2>
+    <% if (stores.length === 0) { %>
+      <p class="muted">Nenhuma loja cadastrada ainda.</p>
+    <% } %>
+    <% stores.forEach(function (s) { %>
+      <div class="admin-vacancy">
+        <div>
+          <strong>
+            <% if (s.status === 'approved') { %><a href="/lojas/<%= s.slug %>"><%= s.name %></a>
+            <% } else { %><%= s.name %><% } %>
+          </strong>
+          <div class="rank-meta">
+            Responsável: <%= s.owner_name %> (tel. <%= s.owner_phone_fmt %>) ·
+            📍 <%= [s.neighborhood, s.city].filter(Boolean).join(' · ') %> · <%= s.address %> ·
+            <%= s.product_count %> produto(s) · <%= s.time_ago %>
+          </div>
+          <% if (s.sells) { %><p class="small"><strong>Vende:</strong> <%= s.sells %></p><% } %>
+          <% if (s.description) { %><p class="small"><%= s.description %></p><% } %>
+          <% if (s.status === 'rejected' && s.rejection_reason) { %><p class="small"><strong>Motivo da recusa:</strong> <%= s.rejection_reason %></p><% } %>
+        </div>
+        <div class="app-actions">
+          <% if (s.status === 'pending') { %><span class="chip chip-wait">Em análise</span>
+          <% } else if (s.status === 'approved') { %><span class="chip chip-ok">Publicada</span>
+          <% } else { %><span class="chip chip-busy">Recusada</span><% } %>
+          <a class="btn btn-small btn-primary" href="/admin/lojas/<%= s.id %>">Configurar loja</a>
+          <% if (s.status !== 'approved') { %>
+            <form action="/admin/lojas/<%= s.id %>/decisao" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="approve">
+              <button class="btn btn-small btn-outline">Aprovar</button>
+            </form>
+          <% } %>
+          <% if (s.status !== 'rejected') { %>
+            <form action="/admin/lojas/<%= s.id %>/decisao" method="POST" class="reject-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="reject">
+              <input type="text" name="reason" placeholder="Motivo da recusa (opcional)">
+              <button class="btn btn-small btn-outline">Recusar</button>
+            </form>
+          <% } %>
+          <form action="/admin/lojas/<%= s.id %>/excluir" method="POST"
+                onsubmit="return confirm('Excluir esta loja e todos os seus produtos definitivamente? A conta do responsável será mantida, mas sem perfil de loja.')">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-small btn-danger">Excluir loja</button>
+          </form>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

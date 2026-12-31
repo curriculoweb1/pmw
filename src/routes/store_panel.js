@@ -1,12 +1,12 @@
 // Painel administrativo da loja: dados/endereço da loja + cadastro de
 // produtos e estoque (sem vendas nem pagamentos nesta etapa).
 const express = require('express');
-const { db } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const {
   getStoreByUser,
   listStoreProducts,
   updateStore,
+  syncStoreOwner,
   addProduct,
   updateProduct,
   deleteProduct,
@@ -69,8 +69,7 @@ router.post('/painel/loja/dados', async (req, res) => {
     }));
   }
   // Mantém o bairro/cidade da conta sincronizados com a loja para a ordenação.
-  await db.prepare('UPDATE users SET neighborhood = ?, city = ?, address = ? WHERE id = ?')
-    .run(result.store.neighborhood, result.store.city, result.store.address, req.user.id);
+  await syncStoreOwner(result.store);
   res.redirect('/painel/loja?ok=dados');
 });
 

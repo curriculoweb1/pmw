@@ -6,9 +6,13 @@ const { db } = require('../db');
 const { requireAdmin } = require('../middleware/auth');
 const { decideVacancy, deleteVacancy } = require('../services/vacancies');
 const { processQueue, queueStats, listRecentQueue } = require('../services/queue');
-const { listPendingStores, decideStore } = require('../services/stores');
+const {
+  listPendingStores, listAllStores, getStoreById, decideStore,
+  updateStore, deleteStore, syncStoreOwner,
+  listStoreProducts, addProduct, updateProduct, deleteProduct,
+} = require('../services/stores');
 const { clampPage, MESSAGE_TTL_DAYS } = require('../services/messages');
-const { timeAgo, formatPhone, MESSAGE_TYPE_LABELS } = require('../utils/helpers');
+const { timeAgo, formatPhone, formatPrice, MESSAGE_TYPE_LABELS } = require('../utils/helpers');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -152,12 +156,105 @@ router.post('/admin/candidaturas/:id/decisao', async (req, res) => {
   res.redirect('/admin');
 });
 
-// Aprovação / recusa manual de lojas parceiras (feita pelo administrador).
+/* ---------- Administração completa das lojas parceiras ---------- */
+
+function adminStoreLocals(store, extra = {}) {
+  return {
+    title: `Configurar ${store.name} — PMW Vagas`,
+    metaRobots: 'noindex, nofollow',
+    store,
+    panelPrefix: `/admin/lojas/${store.id}`,
+    isAdmin: true,
+    products: [],
+    errors: [],
+    form: null,
+    productForm: null,
+    ...extra,
+  };
+}
+
+async function loadAdminStore(req, res, next) {
+  const store = await getStoreById(Number(req.params.id));
+  if (!store) {
+    return res.status(404).render('error', { title: 'Loja não encontrada', message: 'Loja não encontrada.' });
+  }
+  req.adminStore = store;
+  next();
+}
+
+router.get('/admin/lojas', async (req, res) => {
+  const all = (await listAllStores()).map((s) => ({
+    ...s,
+    owner_phone_fmt: formatPhone(s.owner_phone),
+    time_ago: timeAgo(s.created_at),
+  }));
+  res.render('admin_stores', {
+    title: 'Administração de lojas — PMW Vagas',
+    metaRobots: 'noindex, nofollow',
+    stores: all,
+    stats: {
+      total: all.length,
+      pending: all.filter((s) => s.status === 'pending').length,
+      approved: all.filter((s) => s.status === 'approved').length,
+      rejected: all.filter((s) => s.status === 'rejected').length,
+    },
+  });
+});
+
+router.get('/admin/lojas/:id', loadAdminStore, async (req, res) => {
+  const products = (await listStoreProducts(req.adminStore.id)).map((p) => ({
+    ...p,
+    price_fmt: formatPrice(p.price),
+  }));
+  res.render('admin_store_detail', adminStoreLocals(req.adminStore, { products }));
+});
+
 router.post('/admin/lojas/:id/decisao', async (req, res) => {
   const decision = req.body.decision === 'approve' ? 'approve' : 'reject';
   const result = await decideStore(Number(req.params.id), decision, req.body.reason || '');
   if (!result.ok) return res.status(400).render('error', { title: 'Erro', message: result.error });
-  res.redirect('/admin?msg=' + (decision === 'approve' ? 'loja-aprovada' : 'loja-recusada'));
+  res.redirect('/admin/lojas?msg=' + (decision === 'approve' ? 'loja-aprovada' : 'loja-recusada'));
+});
+
+router.post('/admin/lojas/:id/dados', loadAdminStore, async (req, res) => {
+  const result = await updateStore(req.adminStore.id, req.body);
+  if (!result.ok) {
+    const products = (await listStoreProducts(req.adminStore.id)).map((p) => ({ ...p, price_fmt: formatPrice(p.price) }));
+    return res.status(400).render('admin_store_detail', adminStoreLocals(req.adminStore, {
+      products, errors: result.errors, form: req.body,
+    }));
+  }
+  await syncStoreOwner(result.store);
+  res.redirect(`/admin/lojas/${req.adminStore.id}?ok=dados`);
+});
+
+router.post('/admin/lojas/:id/excluir', loadAdminStore, async (req, res) => {
+  const result = await deleteStore(req.adminStore.id);
+  if (!result.ok) return res.status(404).render('error', { title: 'Erro', message: result.error });
+  res.redirect('/admin/lojas?msg=loja-excluida');
+});
+
+router.post('/admin/lojas/:id/produtos', loadAdminStore, async (req, res) => {
+  const result = await addProduct(req.adminStore.id, req.body);
+  if (!result.ok) {
+    const products = (await listStoreProducts(req.adminStore.id)).map((p) => ({ ...p, price_fmt: formatPrice(p.price) }));
+    return res.status(400).render('admin_store_detail', adminStoreLocals(req.adminStore, {
+      products, errors: result.errors, productForm: req.body,
+    }));
+  }
+  res.redirect(`/admin/lojas/${req.adminStore.id}?ok=produto`);
+});
+
+router.post('/admin/lojas/:id/produtos/:prodId/editar', loadAdminStore, async (req, res) => {
+  const result = await updateProduct(req.adminStore.id, Number(req.params.prodId), req.body);
+  if (!result.ok) return res.status(400).render('error', { title: 'Erro', message: result.errors.join(' ') });
+  res.redirect(`/admin/lojas/${req.adminStore.id}?ok=produto-editado`);
+});
+
+router.post('/admin/lojas/:id/produtos/:prodId/excluir', loadAdminStore, async (req, res) => {
+  const ok = await deleteProduct(req.adminStore.id, Number(req.params.prodId));
+  if (!ok) return res.status(404).render('error', { title: 'Erro', message: 'Produto não encontrado.' });
+  res.redirect(`/admin/lojas/${req.adminStore.id}?ok=produto-excluido`);
 });
 
 // Exclusão definitiva de uma publicação (vaga) pelo administrador.

@@ -602,3 +602,80 @@ test('exclusão de usuário loja remove loja e produtos em cascata', async () =>
   assert.equal(del.status, 302);
   assert.equal(db.prepare('SELECT id FROM stores WHERE id = ?').get(sid), undefined);
 });
+
+test('admin gerencia todas as lojas: lista, configura dados e produtos, aprova e exclui', async () => {
+  const owner = new Client(base);
+  const reg = await owner.register({
+    name: 'Dono Gerenciado', phone: '11922226666', password: PASS, is_store: true,
+    store_name: 'Loja Gerenciada', store_description: 'Inicial',
+    store_address: 'Rua Um, 10', store_neighborhood: 'Centro', store_city: 'São Paulo',
+  });
+  assert.equal(reg.status, 302);
+  const uid = db.prepare('SELECT id FROM users WHERE phone = ?').get('11922226666').id;
+  const sid = db.prepare('SELECT id FROM stores WHERE user_id = ?').get(uid).id;
+
+  // Lista e configuração completa só para o administrador
+  assert.equal((await storeCentro.request('/admin/lojas')).status, 403);
+  const list = await (await admin.request('/admin/lojas')).text();
+  assert.ok(list.includes('Administração de lojas'));
+  assert.ok(list.includes('Loja Gerenciada'));
+  const editPage = await (await admin.request(`/admin/lojas/${sid}`)).text();
+  assert.ok(editPage.includes('Configurações da loja'));
+
+  // Admin edita dados/endereço de qualquer loja e sincroniza a conta do dono
+  const edit = await admin.post(`/admin/lojas/${sid}/dados`, {
+    name: 'Loja Gerenciada Editada', description: 'Editada pelo admin', sells: 'Tijolos',
+    address: 'Rua Dois, 20', neighborhood: 'Vila Mariana', city: 'São Paulo',
+  });
+  assert.equal(edit.status, 302);
+  assert.equal(db.prepare('SELECT name, description, neighborhood FROM stores WHERE id = ?').get(sid).description, 'Editada pelo admin');
+  assert.equal(db.prepare('SELECT neighborhood FROM users WHERE id = ?').get(uid).neighborhood, 'Vila Mariana');
+
+  // Admin cadastra, edita e exclui produto da loja de outro usuário
+  assert.equal((await admin.post(`/admin/lojas/${sid}/produtos`, {
+    name: 'Tijolo Baiano', description: 'Caixa com 100', price: '12.50', stock: '30',
+  })).status, 302);
+  const prod = db.prepare('SELECT * FROM store_products WHERE store_id = ?').get(sid);
+  assert.equal(prod.name, 'Tijolo Baiano');
+  assert.equal((await admin.post(`/admin/lojas/${sid}/produtos/${prod.id}/editar`, {
+    name: 'Tijolo Baiano', description: 'Caixa com 100', price: '13.00', stock: '25',
+  })).status, 302);
+  assert.equal(db.prepare('SELECT stock FROM store_products WHERE id = ?').get(prod.id).stock, 25);
+  assert.equal((await admin.post(`/admin/lojas/${sid}/produtos/${prod.id}/excluir`, {})).status, 302);
+  assert.equal(db.prepare('SELECT id FROM store_products WHERE id = ?').get(prod.id), undefined);
+
+  // Admin aprova e depois exclui a loja (conta do responsável permanece, sem perfil de loja)
+  assert.equal((await admin.post(`/admin/lojas/${sid}/decisao`, { decision: 'approve' })).status, 302);
+  assert.equal(db.prepare('SELECT status FROM stores WHERE id = ?').get(sid).status, 'approved');
+  assert.equal((await admin.post(`/admin/lojas/${sid}/excluir`, {})).status, 302);
+  assert.equal(db.prepare('SELECT id FROM stores WHERE id = ?').get(sid), undefined);
+  assert.equal(db.prepare('SELECT is_store FROM users WHERE id = ?').get(uid).is_store, 0);
+  assert.equal((await owner.request('/painel/loja')).status, 403);
+});
+
+test('loja recusada volta para análise ao salvar configurações no painel do dono', async () => {
+  const owner = new Client(base);
+  assert.equal((await owner.register({
+    name: 'Dono Recusado', phone: '11922227777', password: PASS, is_store: true,
+    store_name: 'Loja Recusada', store_address: 'Rua Três, 30',
+    store_neighborhood: 'Centro', store_city: 'São Paulo',
+  })).status, 302);
+  const uid = db.prepare('SELECT id FROM users WHERE phone = ?').get('11922227777').id;
+  const sid = db.prepare('SELECT id FROM stores WHERE user_id = ?').get(uid).id;
+
+  assert.equal((await admin.post(`/admin/lojas/${sid}/decisao`, {
+    decision: 'reject', reason: 'Endereço incompleto',
+  })).status, 302);
+  const panel = await (await owner.request('/painel/loja')).text();
+  assert.ok(panel.includes('Endereço incompleto'));
+  assert.ok(panel.includes('Configurações da loja'));
+
+  const save = await owner.post('/painel/loja/dados', {
+    name: 'Loja Recusada', description: 'Corrigida', sells: '',
+    address: 'Rua Três, 300', neighborhood: 'Centro', city: 'São Paulo',
+  });
+  assert.equal(save.status, 302);
+  const row = db.prepare('SELECT status, rejection_reason FROM stores WHERE id = ?').get(sid);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.rejection_reason, '');
+});
