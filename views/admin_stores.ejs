@@ -35,6 +35,10 @@
     <% } %>
     <% stores.forEach(function (s) { %>
       <div class="admin-vacancy">
+        <% const adminCover = s.photo_url || s.cover_photo; %>
+        <% if (adminCover) { %>
+          <img class="store-photo-thumb" src="<%= adminCover %>" alt="Foto da loja <%= s.name %>">
+        <% } %>
         <div>
           <strong>
             <% if (s.status === 'approved') { %><a href="/lojas/<%= s.slug %>"><%= s.name %></a>

@@ -28,20 +28,10 @@ async function uniqueSlug(name, excludeStoreId = null) {
   }
 }
 
-/** Loja do usuário (ou null). */
-async function getStoreByUser(userId) {
-  return db.prepare('SELECT * FROM stores WHERE user_id = ?').get(userId) || null;
-}
-
-/** Loja pelo id (usado pelo painel de administração). */
-async function getStoreById(storeId) {
-  return db.prepare('SELECT * FROM stores WHERE id = ?').get(storeId) || null;
-}
-
 /** Todas as lojas, com responsável e contagem de produtos (painel do administrador). */
 async function listAllStores() {
   return db.prepare(`
-    SELECT s.*, u.name AS owner_name, u.phone AS owner_phone,
+    SELECT s.*, ${COVER_PHOTO_SQL}, u.name AS owner_name, u.phone AS owner_phone,
       (SELECT COUNT(*) FROM store_products p WHERE p.store_id = s.id) AS product_count
     FROM stores s JOIN users u ON u.id = s.user_id
     ORDER BY CASE s.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, s.created_at DESC
@@ -54,13 +44,52 @@ async function syncStoreOwner(store) {
     .run(store.neighborhood, store.city, store.address, store.user_id);
 }
 
+const COVER_PHOTO_SQL = `COALESCE(s.photo_url, (SELECT p.photo_url FROM store_products p
+    WHERE p.store_id = s.id AND p.photo_url IS NOT NULL
+    ORDER BY p.created_at DESC, p.id DESC LIMIT 1)) AS cover_photo`;
+
+/** Loja do usuário (ou null), com foto de capa para a vitrine. */
+async function getStoreByUser(userId) {
+  return db.prepare(`SELECT s.*, ${COVER_PHOTO_SQL} FROM stores s WHERE s.user_id = ?`).get(userId) || null;
+}
+
+/** Loja pelo id (usado pelo painel de administração). */
+async function getStoreById(storeId) {
+  return db.prepare(`SELECT s.*, ${COVER_PHOTO_SQL} FROM stores s WHERE s.id = ?`).get(storeId) || null;
+}
+
 /** Loja aprovada pelo slug (vitrine pública). */
 async function getApprovedStoreBySlug(slug) {
-  return db.prepare("SELECT * FROM stores WHERE slug = ? AND status = 'approved'").get(slug) || null;
+  return db.prepare(`SELECT s.*, ${COVER_PHOTO_SQL} FROM stores s WHERE s.slug = ? AND s.status = 'approved'`).get(slug) || null;
 }
 
 async function listApprovedStores() {
-  return db.prepare("SELECT * FROM stores WHERE status = 'approved' ORDER BY neighborhood COLLATE NOCASE, name COLLATE NOCASE").all();
+  return db.prepare(`SELECT s.*, ${COVER_PHOTO_SQL} FROM stores s
+    WHERE s.status = 'approved' ORDER BY s.neighborhood COLLATE NOCASE, s.name COLLATE NOCASE`).all();
+}
+
+/** Aceita apenas URLs internas do banco de fotos (/fotos/:id). */
+function cleanPhotoUrl(value) {
+  return /^\/fotos\/\d+$/.test(String(value || '')) ? String(value) : null;
+}
+
+/** Resolve a foto: remoção explícita > nova imagem > foto atual. */
+function resolvePhoto(existingUrl, body = {}, uploadedUrl = null) {
+  if (body.remove_photo === '1' || body.remove_photo === 'on') return null;
+  if (uploadedUrl) return cleanPhotoUrl(uploadedUrl);
+  if (Object.prototype.hasOwnProperty.call(body, 'photo_url')) return cleanPhotoUrl(body.photo_url);
+  return cleanPhotoUrl(existingUrl);
+}
+
+/** Apaga do banco de fotos um arquivo que não esteja mais em uso. */
+async function deleteOrphanPhoto(url) {
+  const photoUrl = cleanPhotoUrl(url);
+  if (!photoUrl) return;
+  const id = Number(photoUrl.slice('/fotos/'.length));
+  if (await db.prepare('SELECT 1 FROM users WHERE photo = ? LIMIT 1').get(photoUrl)) return;
+  if (await db.prepare('SELECT 1 FROM store_products WHERE photo_url = ? LIMIT 1').get(photoUrl)) return;
+  if (await db.prepare('SELECT 1 FROM stores WHERE photo_url = ? LIMIT 1').get(photoUrl)) return;
+  await db.prepare('DELETE FROM photos WHERE id = ?').run(id);
 }
 
 /** Lista de bairros com lojas aprovadas (para o seletor da vitrine). */
@@ -81,7 +110,7 @@ async function listStoreLocations() {
 
 async function listPendingStores() {
   return db.prepare(`
-    SELECT s.*, u.name AS owner_name, u.phone AS owner_phone
+    SELECT s.*, ${COVER_PHOTO_SQL}, u.name AS owner_name, u.phone AS owner_phone
     FROM stores s JOIN users u ON u.id = s.user_id
     WHERE s.status = 'pending'
     ORDER BY s.created_at ASC
@@ -161,13 +190,13 @@ function parseStoreFields(body) {
 }
 
 /** Cria a loja junto com o cadastro do usuário (status pending até o admin aprovar). */
-async function createStoreForUser(userId, body) {
+async function createStoreForUser(userId, body, photoUrl = null) {
   const { errors, values } = parseStoreFields(body);
   if (errors.length) return { ok: false, errors };
   const slug = await uniqueSlug(values.name);
   const info = await db.prepare(`
-    INSERT INTO stores (user_id, name, slug, description, sells, address, neighborhood, city, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    INSERT INTO stores (user_id, name, slug, description, sells, address, neighborhood, city, photo_url, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
   `).run(
     userId,
     values.name,
@@ -177,22 +206,24 @@ async function createStoreForUser(userId, body) {
     values.address,
     values.neighborhood,
     values.city,
+    cleanPhotoUrl(photoUrl),
   );
-  return { ok: true, store: await db.prepare('SELECT * FROM stores WHERE id = ?').get(info.lastInsertRowid) };
+  return { ok: true, store: await getStoreById(info.lastInsertRowid) };
 }
 
-/** A loja (ou o administrador) edita dados e endereço; o slug acompanha o nome.
+/** A loja (ou o administrador) edita dados, endereço e foto; o slug acompanha o nome.
  *  Se a loja havia sido recusada, a edição a devolve para análise do administrador. */
-async function updateStore(storeId, body) {
+async function updateStore(storeId, body, uploadedPhotoUrl = null) {
   const store = await db.prepare('SELECT * FROM stores WHERE id = ?').get(storeId);
   if (!store) return { ok: false, errors: ['Loja não encontrada.'] };
   const { errors, values } = parseStoreFields(body);
   if (errors.length) return { ok: false, errors };
   const slug = await uniqueSlug(values.name, store.id);
+  const photoUrl = resolvePhoto(store.photo_url, body, uploadedPhotoUrl);
   const resubmit = store.status === 'rejected';
   await db.prepare(`
     UPDATE stores SET name = ?, slug = ?, description = ?, sells = ?, address = ?, neighborhood = ?, city = ?,
-      status = ?, rejection_reason = ?, decided_at = ?
+      photo_url = ?, status = ?, rejection_reason = ?, decided_at = ?
     WHERE id = ?
   `).run(
     values.name,
@@ -202,20 +233,25 @@ async function updateStore(storeId, body) {
     values.address,
     values.neighborhood,
     values.city,
+    photoUrl,
     resubmit ? 'pending' : store.status,
     resubmit ? '' : store.rejection_reason,
     resubmit ? null : store.decided_at,
     store.id,
   );
-  return { ok: true, store: await db.prepare('SELECT * FROM stores WHERE id = ?').get(store.id) };
+  if (photoUrl !== cleanPhotoUrl(store.photo_url)) await deleteOrphanPhoto(store.photo_url);
+  return { ok: true, store: await getStoreById(store.id) };
 }
 
 /** Exclusão definitiva de uma loja pelo administrador (produtos removidos em cascata). */
 async function deleteStore(storeId) {
   const store = await db.prepare('SELECT * FROM stores WHERE id = ?').get(storeId);
   if (!store) return { ok: false, error: 'Loja não encontrada.' };
+  const products = await listStoreProducts(storeId);
   await db.prepare('DELETE FROM stores WHERE id = ?').run(storeId);
   await db.prepare('UPDATE users SET is_store = 0 WHERE id = ?').run(store.user_id);
+  await deleteOrphanPhoto(store.photo_url);
+  for (const p of products) await deleteOrphanPhoto(p.photo_url);
   return { ok: true, userId: store.user_id };
 }
 
@@ -245,28 +281,34 @@ function parseProduct(body) {
   return { errors, values: { name, description, price: Math.round(price * 100) / 100, stock } };
 }
 
-async function addProduct(storeId, body) {
+async function addProduct(storeId, body, uploadedPhotoUrl = null) {
   const { errors, values } = parseProduct(body);
   if (errors.length) return { ok: false, errors };
   const info = await db.prepare(`
-    INSERT INTO store_products (store_id, name, description, price, stock) VALUES (?, ?, ?, ?, ?)
-  `).run(storeId, values.name, values.description, values.price, values.stock);
+    INSERT INTO store_products (store_id, name, description, price, stock, photo_url) VALUES (?, ?, ?, ?, ?, ?)
+  `).run(storeId, values.name, values.description, values.price, values.stock, cleanPhotoUrl(uploadedPhotoUrl));
   return { ok: true, product: await db.prepare('SELECT * FROM store_products WHERE id = ?').get(info.lastInsertRowid) };
 }
 
-async function updateProduct(storeId, productId, body) {
+async function updateProduct(storeId, productId, body, uploadedPhotoUrl = null) {
   const existing = await db.prepare('SELECT * FROM store_products WHERE id = ? AND store_id = ?').get(productId, storeId);
   if (!existing) return { ok: false, errors: ['Produto não encontrado.'] };
   const { errors, values } = parseProduct(body);
   if (errors.length) return { ok: false, errors };
+  const photoUrl = resolvePhoto(existing.photo_url, body, uploadedPhotoUrl);
   await db.prepare(`
-    UPDATE store_products SET name = ?, description = ?, price = ?, stock = ? WHERE id = ? AND store_id = ?
-  `).run(values.name, values.description, values.price, values.stock, productId, storeId);
+    UPDATE store_products SET name = ?, description = ?, price = ?, stock = ?, photo_url = ?
+    WHERE id = ? AND store_id = ?
+  `).run(values.name, values.description, values.price, values.stock, photoUrl, productId, storeId);
+  if (photoUrl !== cleanPhotoUrl(existing.photo_url)) await deleteOrphanPhoto(existing.photo_url);
   return { ok: true };
 }
 
 async function deleteProduct(storeId, productId) {
+  const existing = await db.prepare('SELECT * FROM store_products WHERE id = ? AND store_id = ?').get(productId, storeId);
+  if (!existing) return false;
   const r = await db.prepare('DELETE FROM store_products WHERE id = ? AND store_id = ?').run(productId, storeId);
+  if (r.changes > 0) await deleteOrphanPhoto(existing.photo_url);
   return r.changes > 0;
 }
 

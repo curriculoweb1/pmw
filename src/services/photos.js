@@ -1,11 +1,12 @@
-// Fotos de perfil armazenadas no banco (BLOB/BYTEA).
+// Fotos de perfil e de produtos armazenadas no banco (BLOB/BYTEA).
 // Funciona na Vercel, onde o disco da função é somente leitura/efêmero.
 // Antes de guardar, a imagem é redimensionada e convertida para WEBP (qualidade
-// moderada) para ocupar o mínimo de dados possível — o avatar é exibido em até 72px.
+// moderada) para ocupar o mínimo de dados possível.
 const sharp = require('sharp');
 const { db } = require('../db');
 
-const PHOTO_MAX_PX = 256;
+const PHOTO_MAX_PX = 256; // avatar (exibido em até 72px)
+const PRODUCT_PHOTO_MAX_PX = 640; // foto de produto (catálogo da loja)
 const PHOTO_WEBP_QUALITY = 70;
 
 function matchesMagic(buffer, mime) {
@@ -22,17 +23,17 @@ function matchesMagic(buffer, mime) {
   return false;
 }
 
-/** Redimensiona (corte quadrado, sem aumentar) e converte para WEBP leve. */
-async function optimizePhoto(buffer) {
+/** Redimensiona (sem aumentar) e converte para WEBP leve. */
+async function optimizePhoto(buffer, { maxPx = PHOTO_MAX_PX, quality = PHOTO_WEBP_QUALITY, fit = 'cover' } = {}) {
   try {
     return await sharp(buffer, { failOn: 'error' })
       .rotate() // respeita a orientação EXIF antes de cortar
-      .resize(PHOTO_MAX_PX, PHOTO_MAX_PX, {
-        fit: 'cover',
+      .resize(maxPx, maxPx, {
+        fit,
         position: 'attention', // prioriza rostos/área de interesse no corte
         withoutEnlargement: true,
       })
-      .webp({ quality: PHOTO_WEBP_QUALITY, effort: 4 })
+      .webp({ quality, effort: 4 })
       .toBuffer();
   } catch (e) {
     throw new Error('Formato de foto inválido ou imagem corrompida. Use JPG, PNG ou WEBP.');
@@ -40,12 +41,12 @@ async function optimizePhoto(buffer) {
 }
 
 /** Salva o arquivo enviado pelo multer (memoryStorage) já otimizado e devolve a URL pública. */
-async function savePhoto(file) {
+async function savePhoto(file, options = {}) {
   if (!file || !file.buffer || !file.buffer.length) return null;
   if (!matchesMagic(file.buffer, file.mimetype)) {
     throw new Error('Formato de foto inválido. Use JPG, PNG ou WEBP.');
   }
-  const optimized = await optimizePhoto(file.buffer);
+  const optimized = await optimizePhoto(file.buffer, options);
   const info = await db.prepare('INSERT INTO photos (mime, data) VALUES (?, ?)').run('image/webp', optimized);
   return '/fotos/' + info.lastInsertRowid;
 }
@@ -54,4 +55,10 @@ async function getPhoto(id) {
   return db.prepare('SELECT mime, data FROM photos WHERE id = ?').get(id);
 }
 
-module.exports = { savePhoto, getPhoto, optimizePhoto, PHOTO_MAX_PX };
+module.exports = {
+  savePhoto,
+  getPhoto,
+  optimizePhoto,
+  PHOTO_MAX_PX,
+  PRODUCT_PHOTO_MAX_PX,
+};

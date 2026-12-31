@@ -110,6 +110,7 @@ function createStore() {
       address TEXT NOT NULL DEFAULT '',
       neighborhood TEXT NOT NULL DEFAULT '',
       city TEXT NOT NULL DEFAULT '',
+      photo_url TEXT,
       status TEXT NOT NULL DEFAULT 'pending',
       rejection_reason TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -123,6 +124,7 @@ function createStore() {
       description TEXT NOT NULL DEFAULT '',
       price REAL NOT NULL DEFAULT 0,
       stock INTEGER NOT NULL DEFAULT 0,
+      photo_url TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_store_products_store ON store_products(store_id);
@@ -142,6 +144,16 @@ function createStore() {
   }
   if (!userCols.some((c) => c.name === 'city')) {
     db.exec("ALTER TABLE users ADD COLUMN city TEXT NOT NULL DEFAULT ''");
+  }
+
+  // Migração: fotos das lojas e dos produtos (guardadas na tabela photos).
+  const storeCols = db.prepare('PRAGMA table_info(stores)').all();
+  if (!storeCols.some((c) => c.name === 'photo_url')) {
+    db.exec('ALTER TABLE stores ADD COLUMN photo_url TEXT');
+  }
+  const productCols = db.prepare('PRAGMA table_info(store_products)').all();
+  if (!productCols.some((c) => c.name === 'photo_url')) {
+    db.exec('ALTER TABLE store_products ADD COLUMN photo_url TEXT');
   }
 
   // Migração para bancos locais já existentes: coluna de validade da vaga (7 dias).

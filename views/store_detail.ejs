@@ -4,6 +4,10 @@
   <p class="small"><a href="/lojas">← Voltar para lojas parceiras</a></p>
 
   <div class="dash-head">
+    <% const storeCover = store.photo_url || store.cover_photo; %>
+    <% if (storeCover) { %>
+      <img class="store-cover store-detail-cover" src="<%= storeCover %>" alt="Foto da loja <%= store.name %>">
+    <% } %>
     <div>
       <h1><%= store.name %></h1>
       <p class="section-sub">
@@ -17,13 +21,16 @@
 
   <div class="dash-card">
     <h2>Produtos da loja (<%= products.length %>)</h2>
-    <p class="muted small">Catálogo e estoque informados pela loja. Por enquanto <strong>não há venda nem pagamento</strong> dentro do site — as informações são apenas para consulta.</p>
+    <p class="muted small">Catálogo, fotos e estoque informados pela loja. Por enquanto <strong>não há venda nem pagamento</strong> dentro do site — as informações são apenas para consulta.</p>
     <% if (products.length === 0) { %>
       <div class="empty-state"><p>Esta loja ainda não cadastrou produtos.</p></div>
     <% } else { %>
       <div class="rank-grid">
         <% products.forEach(function (p) { %>
           <article class="vacancy-card store-product">
+            <% if (p.photo_url) { %>
+              <img class="product-photo" src="<%= p.photo_url %>" alt="Foto de <%= p.name %>">
+            <% } %>
             <h3 class="vacancy-title"><%= p.name %></h3>
             <div class="rank-meta"><strong><%= formatPrice(p.price) %></strong> · <%= p.stock %> em estoque</div>
             <% if (p.description) { %><p class="vacancy-desc"><%= p.description %></p><% } %>

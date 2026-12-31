@@ -12,8 +12,8 @@
 
 <div class="dash-grid">
   <div class="dash-card">
-    <h2 id="configuracoes">Configurações da loja (dados e endereço)</h2>
-    <form action="<%= panelPrefix %>/dados" method="POST" class="stack">
+    <h2 id="configuracoes">Configurações da loja (dados, endereço e foto)</h2>
+    <form action="<%= panelPrefix %>/dados" method="POST" enctype="multipart/form-data" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Nome da loja *
         <input type="text" name="name" required minlength="2" maxlength="120" value="<%= form ? form.name : store.name %>">
@@ -36,6 +36,20 @@
           <input type="text" name="city" maxlength="120" value="<%= form ? form.city : (store.city || '') %>">
         </label>
       </div>
+      <% const currentStorePhoto = store.photo_url || store.cover_photo; %>
+      <% if (currentStorePhoto) { %>
+        <div class="photo-preview">
+          <img class="store-photo-thumb" src="<%= currentStorePhoto %>" alt="Foto atual da loja">
+          <span class="muted small">Foto atual da loja</span>
+        </div>
+      <% } %>
+      <label>Trocar foto da loja
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+        <small>JPG, PNG ou WEBP até 4 MB. Exibida na vitrine e na página da loja.</small>
+      </label>
+      <% if (currentStorePhoto) { %>
+        <label class="inline-check"><input type="checkbox" name="remove_photo" value="1"> Remover foto da loja</label>
+      <% } %>
       <button type="submit" class="btn btn-primary">Salvar configurações da loja</button>
     </form>
   </div>
@@ -43,7 +57,7 @@
   <div class="dash-card">
     <h2>Cadastrar produto</h2>
     <p class="muted small">Preço é apenas informativo no catálogo; não existe carrinho, venda ou pagamento.</p>
-    <form action="<%= panelPrefix %>/produtos" method="POST" class="stack">
+    <form action="<%= panelPrefix %>/produtos" method="POST" enctype="multipart/form-data" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Nome do produto *
         <input type="text" name="name" required minlength="2" maxlength="120" value="<%= productForm ? productForm.name : '' %>" placeholder="Ex.: Cimento 50kg">
@@ -59,6 +73,10 @@
           <input type="number" name="stock" min="0" step="1" required value="<%= productForm ? productForm.stock : '0' %>">
         </label>
       </div>
+      <label>Foto do produto
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+        <small>JPG, PNG ou WEBP até 4 MB. Os clientes veem essa foto no catálogo da loja.</small>
+      </label>
       <button type="submit" class="btn btn-primary">Adicionar produto</button>
     </form>
   </div>
@@ -71,24 +89,39 @@
   <% } %>
   <% products.forEach(function (p) { %>
     <div class="store-product-row">
-      <form action="<%= panelPrefix %>/produtos/<%= p.id %>/editar" method="POST" class="store-product-form">
+      <form action="<%= panelPrefix %>/produtos/<%= p.id %>/editar" method="POST" enctype="multipart/form-data" class="store-product-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="two-col">
-          <label>Nome
-            <input type="text" name="name" required minlength="2" maxlength="120" value="<%= p.name %>">
-          </label>
-          <div class="two-col">
-            <label>Preço (R$)
-              <input type="number" name="price" min="0" step="0.01" value="<%= p.price %>">
+        <div class="store-product-edit">
+          <% if (p.photo_url) { %>
+            <img class="store-photo-thumb" src="<%= p.photo_url %>" alt="Foto de <%= p.name %>">
+          <% } else { %>
+            <div class="store-photo-thumb store-photo-empty">Sem foto</div>
+          <% } %>
+          <div class="store-product-fields stack">
+            <div class="two-col">
+              <label>Nome
+                <input type="text" name="name" required minlength="2" maxlength="120" value="<%= p.name %>">
+              </label>
+              <div class="two-col">
+                <label>Preço (R$)
+                  <input type="number" name="price" min="0" step="0.01" value="<%= p.price %>">
+                </label>
+                <label>Estoque
+                  <input type="number" name="stock" min="0" step="1" required value="<%= p.stock %>">
+                </label>
+              </div>
+            </div>
+            <label>Descrição
+              <input type="text" name="description" maxlength="1000" value="<%= p.description || '' %>">
             </label>
-            <label>Estoque
-              <input type="number" name="stock" min="0" step="1" required value="<%= p.stock %>">
+            <label>Trocar foto do produto
+              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
             </label>
+            <% if (p.photo_url) { %>
+              <label class="inline-check"><input type="checkbox" name="remove_photo" value="1"> Remover foto do produto</label>
+            <% } %>
           </div>
         </div>
-        <label>Descrição
-          <input type="text" name="description" maxlength="1000" value="<%= p.description || '' %>">
-        </label>
         <button type="submit" class="btn btn-small btn-outline">Salvar alterações</button>
       </form>
       <form action="<%= panelPrefix %>/produtos/<%= p.id %>/excluir" method="POST" class="store-product-del">

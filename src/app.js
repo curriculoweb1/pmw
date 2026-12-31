@@ -138,9 +138,23 @@ function createApp() {
 
   // Formulários multipart (com foto) precisam ser parseados ANTES do CSRF,
   // senão req.body._csrf chega vazio. Aqui só consumimos o upload e seguimos.
-  const preParse = (field) => (req, res, next) => upload.single(field)(req, res, (err) => next(err));
-  app.post('/cadastrar', preParse('photo'));
+  const preParse = (fields) => {
+    const mw = Array.isArray(fields) ? upload.fields(fields) : upload.single(fields);
+    return (req, res, next) => mw(req, res, (err) => next(err));
+  };
+  app.post('/cadastrar', preParse([
+    { name: 'photo', maxCount: 1 },
+    { name: 'store_photo', maxCount: 1 },
+  ]));
   app.post('/painel/perfil', preParse('photo'));
+  // Fotos da loja e dos produtos (painel do dono e painel do administrador).
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && /^\/(painel\/loja|admin\/lojas)/.test(req.path)
+        && req.is('multipart/form-data')) {
+      return preParse('photo')(req, res, next);
+    }
+    next();
+  });
 
   app.use(csrf);
 

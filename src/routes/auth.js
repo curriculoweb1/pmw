@@ -3,7 +3,7 @@ const express = require('express');
 const { db, getProfessions, setUserProfessions } = require('../db');
 const { validateProfessions } = require('../services/professions');
 const { parseStoreFields, createStoreForUser } = require('../services/stores');
-const { savePhoto } = require('../services/photos');
+const { savePhoto, PRODUCT_PHOTO_MAX_PX } = require('../services/photos');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { normalizePhone } = require('../utils/phone');
 const { requireAuth } = require('../middleware/auth');
@@ -88,7 +88,10 @@ router.post('/cadastrar', async (req, res) => {
     }
   }
 
-  if (!req.file) errors.push('A foto de perfil é obrigatória.');
+  const userPhoto = req.files && req.files.photo ? req.files.photo[0] : null;
+  const storePhoto = req.files && req.files.store_photo ? req.files.store_photo[0] : null;
+  if (!userPhoto) errors.push('A foto de perfil é obrigatória.');
+  if (wantsStore && !storePhoto) errors.push('A foto da loja é obrigatória.');
 
   if (errors.length) {
     return res.status(400).render('register', {
@@ -102,7 +105,10 @@ router.post('/cadastrar', async (req, res) => {
   }
 
   const role = (await firstUserIsAdmin()) ? 'admin' : 'user';
-  const photoUrl = await savePhoto(req.file);
+  const photoUrl = await savePhoto(userPhoto);
+  const storePhotoUrl = wantsStore
+    ? await savePhoto(storePhoto, { maxPx: PRODUCT_PHOTO_MAX_PX, fit: 'inside' })
+    : null;
   const info = await db.prepare(`
     INSERT INTO users (name, phone, photo, password_hash, role, is_provider, is_seeker, is_store,
       profession_id, about, address, neighborhood, city)
@@ -135,7 +141,7 @@ router.post('/cadastrar', async (req, res) => {
       address: values.store_address,
       neighborhood: values.store_neighborhood,
       city: values.store_city,
-    });
+    }, storePhotoUrl);
     if (!created.ok) {
       console.error('[cadastro de loja] erro ao criar loja:', created.errors);
     }

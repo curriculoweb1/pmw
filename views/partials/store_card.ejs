@@ -1,4 +1,10 @@
 <article class="vacancy-card store-card">
+  <% const storeCover = store.photo_url || store.cover_photo; %>
+  <% if (storeCover) { %>
+    <a href="/lojas/<%= store.slug %>" class="store-cover-link">
+      <img class="store-cover" src="<%= storeCover %>" alt="Foto da loja <%= store.name %>">
+    </a>
+  <% } %>
   <h2 class="vacancy-title"><a href="/lojas/<%= store.slug %>"><%= store.name %></a></h2>
   <div class="rank-meta">
     <% if (store.neighborhood || store.city) { %>

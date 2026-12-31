@@ -13,8 +13,11 @@ const {
 } = require('../services/stores');
 const { clampPage, MESSAGE_TTL_DAYS } = require('../services/messages');
 const { timeAgo, formatPhone, formatPrice, MESSAGE_TYPE_LABELS } = require('../utils/helpers');
+const { savePhoto, PRODUCT_PHOTO_MAX_PX } = require('../services/photos');
 
 const router = express.Router();
+const photoOptions = { maxPx: PRODUCT_PHOTO_MAX_PX, fit: 'inside' };
+const uploadedPhoto = (req) => (req.file ? savePhoto(req.file, photoOptions) : null);
 router.use(requireAdmin);
 
 const PER_PAGE = 25;
@@ -217,7 +220,7 @@ router.post('/admin/lojas/:id/decisao', async (req, res) => {
 });
 
 router.post('/admin/lojas/:id/dados', loadAdminStore, async (req, res) => {
-  const result = await updateStore(req.adminStore.id, req.body);
+  const result = await updateStore(req.adminStore.id, req.body, await uploadedPhoto(req));
   if (!result.ok) {
     const products = (await listStoreProducts(req.adminStore.id)).map((p) => ({ ...p, price_fmt: formatPrice(p.price) }));
     return res.status(400).render('admin_store_detail', adminStoreLocals(req.adminStore, {
@@ -235,7 +238,7 @@ router.post('/admin/lojas/:id/excluir', loadAdminStore, async (req, res) => {
 });
 
 router.post('/admin/lojas/:id/produtos', loadAdminStore, async (req, res) => {
-  const result = await addProduct(req.adminStore.id, req.body);
+  const result = await addProduct(req.adminStore.id, req.body, await uploadedPhoto(req));
   if (!result.ok) {
     const products = (await listStoreProducts(req.adminStore.id)).map((p) => ({ ...p, price_fmt: formatPrice(p.price) }));
     return res.status(400).render('admin_store_detail', adminStoreLocals(req.adminStore, {
@@ -246,7 +249,7 @@ router.post('/admin/lojas/:id/produtos', loadAdminStore, async (req, res) => {
 });
 
 router.post('/admin/lojas/:id/produtos/:prodId/editar', loadAdminStore, async (req, res) => {
-  const result = await updateProduct(req.adminStore.id, Number(req.params.prodId), req.body);
+  const result = await updateProduct(req.adminStore.id, Number(req.params.prodId), req.body, await uploadedPhoto(req));
   if (!result.ok) return res.status(400).render('error', { title: 'Erro', message: result.errors.join(' ') });
   res.redirect(`/admin/lojas/${req.adminStore.id}?ok=produto-editado`);
 });

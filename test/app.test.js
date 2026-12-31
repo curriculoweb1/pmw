@@ -679,3 +679,74 @@ test('loja recusada volta para análise ao salvar configurações no painel do d
   assert.equal(row.status, 'pending');
   assert.equal(row.rejection_reason, '');
 });
+
+test('fotos de loja e produto: cadastro obrigatório, painéis, vitrine e limpeza de órfãs', async () => {
+  const owner = new Client(base);
+  const baseFields = {
+    name: 'Dono Com Fotos', phone: '11922228888', password: PASS, is_store: true,
+    store_name: 'Loja Com Fotos', store_description: 'Com fotos no catálogo',
+    store_address: 'Rua Foto, 10', store_neighborhood: 'Centro', store_city: 'São Paulo',
+  };
+
+  // Loja sem foto não pode ser cadastrada
+  const bad = await owner.register({ ...baseFields, store_photo: null });
+  assert.equal(bad.status, 400);
+  assert.ok((await bad.text()).includes('A foto da loja é obrigatória'));
+
+  const reg = await owner.register(baseFields);
+  assert.equal(reg.status, 302);
+  const uid = db.prepare('SELECT id FROM users WHERE phone = ?').get('11922228888').id;
+  const sid = db.prepare('SELECT id FROM stores WHERE user_id = ?').get(uid).id;
+  const firstPhoto = db.prepare('SELECT photo_url FROM stores WHERE id = ?').get(sid).photo_url;
+  assert.match(firstPhoto, /^\/fotos\/\d+$/);
+  const photoRes = await visitor.request(firstPhoto);
+  assert.equal(photoRes.status, 200);
+  assert.equal(photoRes.headers.get('content-type'), 'image/webp');
+
+  // Dono troca a foto da loja no painel; a foto antiga é apagada do banco
+  const updStore = await owner.postPhoto('/painel/loja/dados', {
+    name: 'Loja Com Fotos', description: 'Com fotos no catálogo', sells: 'Tijolos',
+    address: 'Rua Foto, 10', neighborhood: 'Centro', city: 'São Paulo',
+  });
+  assert.equal(updStore.status, 302);
+  const storePhoto = db.prepare('SELECT photo_url FROM stores WHERE id = ?').get(sid).photo_url;
+  assert.notEqual(storePhoto, firstPhoto);
+  assert.equal(db.prepare('SELECT id FROM photos WHERE id = ?').get(Number(firstPhoto.split('/').pop())), undefined);
+  assert.equal((await visitor.request(storePhoto)).status, 200);
+
+  // Dono cadastra produto com foto
+  assert.equal((await owner.postPhoto('/painel/loja/produtos', {
+    name: 'Bloco de Concreto', description: '14x19x39', price: '4.50', stock: '100',
+  })).status, 302);
+  const prod = db.prepare('SELECT * FROM store_products WHERE store_id = ?').get(sid);
+  assert.match(prod.photo_url, /^\/fotos\/\d+$/);
+  assert.equal((await visitor.request(prod.photo_url)).headers.get('content-type'), 'image/webp');
+
+  // Depois de aprovada, a vitrine e a página da loja exibem as fotos
+  assert.equal((await admin.post(`/admin/lojas/${sid}/decisao`, { decision: 'approve' })).status, 302);
+  const vitrine = await (await visitor.request('/lojas?bairro=Centro')).text();
+  assert.ok(vitrine.includes(`src="${storePhoto}"`));
+  const page = await (await visitor.request('/lojas/loja-com-fotos')).text();
+  assert.ok(page.includes(`src="${storePhoto}"`));
+  assert.ok(page.includes('class="product-photo"'));
+  assert.ok(page.includes(`src="${prod.photo_url}"`));
+
+  // Admin troca a foto do produto e remove a foto da loja
+  assert.equal((await admin.postPhoto(`/admin/lojas/${sid}/produtos/${prod.id}/editar`, {
+    name: 'Bloco de Concreto', description: '14x19x39', price: '4.50', stock: '90',
+  })).status, 302);
+  const prodPhoto = db.prepare('SELECT photo_url FROM store_products WHERE id = ?').get(prod.id).photo_url;
+  assert.notEqual(prodPhoto, prod.photo_url);
+  assert.equal(db.prepare('SELECT id FROM photos WHERE id = ?').get(Number(prod.photo_url.split('/').pop())), undefined);
+
+  assert.equal((await admin.postPhoto(`/admin/lojas/${sid}/dados`, {
+    name: 'Loja Com Fotos', description: 'Sem foto', sells: 'Tijolos',
+    address: 'Rua Foto, 10', neighborhood: 'Centro', city: 'São Paulo', remove_photo: '1',
+  })).status, 302);
+  assert.equal(db.prepare('SELECT photo_url FROM stores WHERE id = ?').get(sid).photo_url, null);
+  assert.equal(db.prepare('SELECT id FROM photos WHERE id = ?').get(Number(storePhoto.split('/').pop())), undefined);
+
+  // Excluir o produto também apaga a foto órfã
+  assert.equal((await admin.post(`/admin/lojas/${sid}/produtos/${prod.id}/excluir`, {})).status, 302);
+  assert.equal(db.prepare('SELECT id FROM photos WHERE id = ?').get(Number(prodPhoto.split('/').pop())), undefined);
+});

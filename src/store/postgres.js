@@ -127,6 +127,7 @@ const DDL = `
     address TEXT NOT NULL DEFAULT '',
     neighborhood TEXT NOT NULL DEFAULT '',
     city TEXT NOT NULL DEFAULT '',
+    photo_url TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
     rejection_reason TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL DEFAULT now(),
@@ -140,6 +141,7 @@ const DDL = `
     description TEXT NOT NULL DEFAULT '',
     price DOUBLE PRECISION NOT NULL DEFAULT 0,
     stock INTEGER NOT NULL DEFAULT 0,
+    photo_url TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS idx_store_products_store ON store_products(store_id);
@@ -172,6 +174,8 @@ function createStore() {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT '';
       ALTER TABLE users ADD COLUMN IF NOT EXISTS neighborhood TEXT NOT NULL DEFAULT '';
       ALTER TABLE users ADD COLUMN IF NOT EXISTS city TEXT NOT NULL DEFAULT '';
+      ALTER TABLE stores ADD COLUMN IF NOT EXISTS photo_url TEXT;
+      ALTER TABLE store_products ADD COLUMN IF NOT EXISTS photo_url TEXT;
       ALTER TABLE vacancies ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP;
       CREATE INDEX IF NOT EXISTS idx_vacancies_expires ON vacancies(expires_at);
       CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);

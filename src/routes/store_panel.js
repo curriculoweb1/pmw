@@ -12,8 +12,11 @@ const {
   deleteProduct,
 } = require('../services/stores');
 const { formatPrice } = require('../utils/helpers');
+const { savePhoto, PRODUCT_PHOTO_MAX_PX } = require('../services/photos');
 
 const router = express.Router();
+const photoOptions = { maxPx: PRODUCT_PHOTO_MAX_PX, fit: 'inside' };
+const uploadedPhoto = (req) => (req.file ? savePhoto(req.file, photoOptions) : null);
 
 async function requireStore(req, res, next) {
   if (!req.user.is_store) {
@@ -59,7 +62,7 @@ router.get('/painel/loja', async (req, res) => {
 
 /* ---------- Dados e endereço da loja ---------- */
 router.post('/painel/loja/dados', async (req, res) => {
-  const result = await updateStore(req.store.id, req.body);
+  const result = await updateStore(req.store.id, req.body, await uploadedPhoto(req));
   if (!result.ok) {
     const products = (await listStoreProducts(req.store.id)).map((p) => ({ ...p, price_fmt: formatPrice(p.price) }));
     return res.status(400).render('store_panel', panelLocals(req.store, {
@@ -75,7 +78,7 @@ router.post('/painel/loja/dados', async (req, res) => {
 
 /* ---------- Produtos e estoque ---------- */
 router.post('/painel/loja/produtos', async (req, res) => {
-  const result = await addProduct(req.store.id, req.body);
+  const result = await addProduct(req.store.id, req.body, await uploadedPhoto(req));
   if (!result.ok) {
     const products = (await listStoreProducts(req.store.id)).map((p) => ({ ...p, price_fmt: formatPrice(p.price) }));
     return res.status(400).render('store_panel', panelLocals(req.store, {
@@ -88,7 +91,7 @@ router.post('/painel/loja/produtos', async (req, res) => {
 });
 
 router.post('/painel/loja/produtos/:id/editar', async (req, res) => {
-  const result = await updateProduct(req.store.id, Number(req.params.id), req.body);
+  const result = await updateProduct(req.store.id, Number(req.params.id), req.body, await uploadedPhoto(req));
   if (!result.ok) {
     return res.status(400).render('error', { title: 'Erro', message: result.errors.join(' ') });
   }

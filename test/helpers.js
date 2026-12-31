@@ -37,7 +37,8 @@ class Client {
   }
 
   async register({ name, phone, password, is_provider, is_seeker, is_store, profession_id, profession_ids, photo,
-    address, neighborhood, city, store_name, store_description, store_sells, store_address, store_neighborhood, store_city }) {
+    address, neighborhood, city, store_name, store_description, store_sells, store_address, store_neighborhood, store_city,
+    store_photo }) {
     const token = await this.csrf('/cadastrar');
     const form = new FormData(); // multipart: só o cadastro envia foto
     form.set('_csrf', token);
@@ -57,6 +58,9 @@ class Client {
       form.set('profession_id', String(profession_id));
     }
     form.set('photo', new Blob([Buffer.from(PNG_1PX)], { type: 'image/png' }), 'foto.png');
+    if (is_store && store_photo !== null) {
+      form.set('store_photo', new Blob([Buffer.from(store_photo || PNG_1PX)], { type: 'image/png' }), 'loja.png');
+    }
     return this.request('/cadastrar', { method: 'POST', form });
   }
 
@@ -79,6 +83,27 @@ class Client {
       } else {
         form.set(k, String(v));
       }
+    }
+    return this.request(path, { method: 'POST', form });
+  }
+
+  /** POST multipart com foto opcional no campo 'photo' (lojas e produtos). */
+  async postPhoto(path, fields, photoBuffer = PNG_1PX) {
+    const token = await this.csrf(path);
+    const form = new FormData();
+    form.set('_csrf', token);
+    const hasRemovePhoto = fields && fields.remove_photo;
+    for (const [k, v] of Object.entries(fields || {})) {
+      if (k === 'remove_photo') {
+        // Envia o flag de remoção, mas NÃO envia foto (o backend vai limpar a foto)
+        form.set(k, String(v));
+      } else if (v !== undefined && v !== null) {
+        form.set(k, String(v));
+      }
+    }
+    // Apenas envia foto se não houver flag de remoção
+    if (!hasRemovePhoto) {
+      form.set('photo', new Blob([Buffer.from(photoBuffer)], { type: 'image/png' }), 'foto.png');
     }
     return this.request(path, { method: 'POST', form });
   }

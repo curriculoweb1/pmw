@@ -77,6 +77,10 @@
       <% if (pendingStores.length === 0) { %><p class="muted">Nenhuma loja pendente.</p><% } %>
       <% pendingStores.forEach(function (s) { %>
         <div class="admin-vacancy">
+          <% const pendingCover = s.photo_url || s.cover_photo; %>
+          <% if (pendingCover) { %>
+            <img class="store-photo-thumb" src="<%= pendingCover %>" alt="Foto da loja <%= s.name %>">
+          <% } %>
           <div>
             <strong><%= s.name %></strong>
             <div class="rank-meta">📍 <%= [s.neighborhood, s.city].filter(Boolean).join(' · ') %> · <%= s.address %></div>
